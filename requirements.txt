@@ -1,0 +1,3 @@
+# Optional: enables hardware-accelerated transparent frameless desktop overlay on Windows.
+# Without pywebview, NebulaFocus automatically falls back to Edge/Chrome --app mode or browser mode.
+pywebview>=5.0

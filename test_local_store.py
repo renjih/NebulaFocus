@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+"""Automated unit tests & privacy audit for open-source NebulaFocus."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+import threading
+import unittest
+from urllib.request import Request, urlopen
+
+import local_store
+import server
+
+OSS_DIR = Path(__file__).resolve().parent
+
+
+class TestNebulaFocusLocalStore(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmpdir = tempfile.TemporaryDirectory()
+        self.data_path = Path(self.tmpdir.name) / "projects.json"
+
+    def tearDown(self) -> None:
+        self.tmpdir.cleanup()
+
+    def test_auto_init_and_scoring(self) -> None:
+        snap = local_store.load_snapshot(self.data_path)
+        self.assertTrue(self.data_path.is_file())
+        self.assertEqual(snap["meta"]["total_projects"], 15)
+        self.assertEqual(snap["meta"]["active_projects"], 13)
+        self.assertEqual(snap["meta"]["cluster_count"], 5)
+        # Verify sorted descending by attention_score
+        scores = [p["attention_score"] for p in snap["projects"]]
+        self.assertEqual(scores, sorted(scores, reverse=True))
+
+    def test_crud_and_override(self) -> None:
+        local_store.load_snapshot(self.data_path)
+        snap = local_store.upsert_project(
+            {
+                "name": "测试新星体",
+                "cluster_id": "ai",
+                "schedule_tier": "P0",
+                "blocker_score": 90,
+                "size_score": 80,
+                "stage": "联调中",
+                "topic": "验证本地 CRUD",
+                "blocker_reason": "无",
+                "tag": "Python",
+            },
+            path=self.data_path,
+        )
+        self.assertEqual(snap["meta"]["total_projects"], 16)
+        created = next(p for p in snap["projects"] if p["name"] == "测试新星体")
+
+        snap2 = local_store.apply_override(
+            {
+                "project": created["id"],
+                "schedule_tier": "P2",
+                "blocker_override": 25,
+                "note": "已解除阻塞",
+            },
+            path=self.data_path,
+        )
+        updated = next(p for p in snap2["projects"] if p["id"] == created["id"])
+        self.assertEqual(updated["schedule_tier"], "P2")
+        self.assertEqual(updated["blocker_score"], 25.0)
+        self.assertEqual(updated["note"], "已解除阻塞")
+
+        snap3 = local_store.delete_project(created["id"], path=self.data_path)
+        self.assertEqual(snap3["meta"]["total_projects"], 15)
+
+    def test_http_server_endpoints(self) -> None:
+        store = server.LocalStateStore(
+            projects_path=self.data_path,
+            template_path=OSS_DIR / "ui_template.html",
+            hud_html_path=Path(self.tmpdir.name) / "nebula_focus.html",
+        )
+        store.reload_now()
+        httpd = server.ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler_class(store))
+        port = httpd.server_address[1]
+        t = threading.Thread(target=httpd.serve_forever, daemon=True)
+        t.start()
+        try:
+            with urlopen(f"http://127.0.0.1:{port}/healthz", timeout=3) as resp:
+                self.assertEqual(resp.status, 200)
+                health = json.loads(resp.read().decode("utf-8"))
+                self.assertEqual(health["status"], "ok")
+                self.assertEqual(health["total_projects"], 15)
+
+            req = Request(
+                f"http://127.0.0.1:{port}/api/project",
+                data=json.dumps({"name": "HTTP新建项", "cluster_id": "ideas", "schedule_tier": "P1"}).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urlopen(req, timeout=3) as resp:
+                self.assertEqual(resp.status, 200)
+                body = json.loads(resp.read().decode("utf-8"))
+                self.assertEqual(body["meta"]["total_projects"], 16)
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+
+    def test_standalone_html_and_js_syntax(self) -> None:
+        snap = local_store.load_snapshot(self.data_path)
+        out_html = Path(self.tmpdir.name) / "nebula_focus.html"
+        rendered = local_store.render_standalone_html(
+            snap,
+            template_path=OSS_DIR / "ui_template.html",
+            output_path=out_html,
+        )
+        self.assertTrue(out_html.is_file())
+        self.assertNotIn(local_store.SNAPSHOT_PLACEHOLDER, rendered)
+
+        scripts = re.findall(r"<script>([\s\S]*?)</script>", rendered)
+        self.assertGreaterEqual(len(scripts), 2)
+        js_file = Path(self.tmpdir.name) / "check.js"
+        js_file.write_text("\n".join(scripts), encoding="utf-8")
+        proc = subprocess.run(["node", "--check", str(js_file)], capture_output=True, text=True, encoding="utf-8", errors="replace")
+        self.assertEqual(proc.returncode, 0, msg=f"JS syntax error:\n{proc.stderr}")
+
+    def test_oss_release_hygiene(self) -> None:
+        leak_patterns = [
+            re.compile(r"/home/[A-Za-z0-9._-]+"),
+            re.compile(r"/Users/[A-Za-z0-9._-]+"),
+            re.compile(r"C:\\\\Users\\\\[A-Za-z0-9._-]+", re.IGNORECASE),
+            re.compile(r"\b(?:ghp_|gho_|github_pat_|sk-[A-Za-z0-9]{16,}|AIza[0-9A-Za-z\-_]{20,})"),
+            re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"),
+        ]
+        for path in OSS_DIR.iterdir():
+            if not path.is_file() or path.name == Path(__file__).name or path.suffix in (".zip", ".log"):
+                continue
+            text = path.read_text(encoding="utf-8", errors="ignore")
+            for pattern in leak_patterns:
+                match = pattern.search(text)
+                if match is not None:
+                    self.fail(f"Potential personal path/secret leak {match.group(0)!r} found in {path.name}")
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

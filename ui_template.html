@@ -1,0 +1,3207 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NEBULA · FOCUS — 3D 银河星域桌面注意力挂件</title>
+<style>
+  :root {
+    --bg-deep: #04060b;
+    --glass-bg: rgba(9, 13, 22, 0.74);
+    --glass-bg-strong: rgba(8, 11, 19, 0.86);
+    --border-hairline: rgba(232, 208, 169, 0.16);
+    --border-bright: rgba(244, 198, 122, 0.42);
+    --gold-core: #f3c274;
+    --gold-soft: #e6cfa8;
+    --cyan-mist: #6ed4ee;
+    --text-main: #eef2f9;
+    --text-muted: rgba(206, 215, 232, 0.66);
+    --text-dim: rgba(168, 180, 204, 0.44);
+    --tier-p0: #f28b66;
+    --tier-p1: #f3c274;
+    --tier-p2: #6ed4ee;
+    --tier-p3: #8a9bb8;
+    --font-sans: "Inter", "PingFang SC", "Noto Sans SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+    --font-mono: "JetBrains Mono", "SF Mono", "Cascadia Code", Consolas, monospace;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg-deep);
+    color: var(--text-main);
+    font-family: var(--font-sans);
+    user-select: none;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body.transparent-mode,
+  html.transparent-mode {
+    background: transparent !important;
+  }
+
+  #nebula-gl,
+  #cosmos-3d {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    display: block;
+  }
+
+  #nebula-gl {
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  #cosmos-3d {
+    z-index: 2;
+    cursor: grab;
+  }
+
+  #cosmos-3d:active {
+    cursor: grabbing;
+  }
+
+  /* Subtle Astrolabe HUD Vignette (disabled in transparent desktop mode) */
+  #hud-vignette {
+    position: fixed;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+    background: radial-gradient(circle at 54% 50%, transparent 48%, rgba(2, 4, 9, 0.58) 100%);
+    transition: opacity 0.35s ease;
+  }
+
+  body.transparent-mode #hud-vignette {
+    opacity: 0;
+  }
+
+  /* Top-Right Telemetry & Orbit Controls Bar */
+  #top-telemetry-bar {
+    position: fixed;
+    top: 16px;
+    right: 18px;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    background: var(--glass-bg);
+    backdrop-filter: blur(18px) saturate(135%);
+    -webkit-backdrop-filter: blur(18px) saturate(135%);
+    border: 1px solid var(--border-hairline);
+    border-radius: 10px;
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 244, 224, 0.07);
+    font-size: 12px;
+  }
+
+  .telem-stat {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    padding-right: 8px;
+    border-right: 1px solid rgba(255, 255, 255, 0.09);
+  }
+
+  .pulse-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #67e8b5;
+    box-shadow: 0 0 10px rgba(103, 232, 181, 0.75);
+    animation: pulseGlow 2.6s infinite ease-in-out;
+  }
+
+  @keyframes pulseGlow {
+    0%, 100% { opacity: 0.95; transform: scale(1); }
+    50% { opacity: 0.45; transform: scale(0.82); }
+  }
+
+  .hud-btn {
+    appearance: none;
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--text-main);
+    border: 1px solid rgba(232, 208, 169, 0.18);
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-size: 11.5px;
+    font-family: var(--font-sans);
+    cursor: pointer;
+    transition: all 0.18s ease;
+    white-space: nowrap;
+  }
+
+  .hud-btn:hover {
+    background: rgba(243, 194, 116, 0.14);
+    border-color: var(--border-bright);
+    color: #fff6e6;
+  }
+
+  .hud-btn.active {
+    background: rgba(243, 194, 116, 0.22);
+    border-color: rgba(243, 194, 116, 0.62);
+    color: #ffe7bd;
+    box-shadow: 0 0 14px rgba(243, 194, 116, 0.16);
+  }
+
+  /* Top-Left Real-time Pull-Down Attention Panel */
+  #attn-pull-panel {
+    position: fixed;
+    top: 16px;
+    left: 18px;
+    width: 382px;
+    max-height: calc(100vh - 32px);
+    z-index: 22;
+    display: flex;
+    flex-direction: column;
+    background: var(--glass-bg);
+    backdrop-filter: blur(22px) saturate(140%);
+    -webkit-backdrop-filter: blur(22px) saturate(140%);
+    border: 1px solid var(--border-hairline);
+    border-radius: 12px;
+    box-shadow: 0 20px 56px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 243, 219, 0.08);
+    transition: max-height 0.32s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
+    overflow: hidden;
+  }
+
+  #attn-pull-panel.collapsed {
+    max-height: 62px;
+  }
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 13px 15px;
+    border-bottom: 1px solid rgba(232, 208, 169, 0.11);
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .brand-block {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .brand-kicker {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.16em;
+    color: var(--gold-core);
+    text-transform: uppercase;
+  }
+
+  .brand-title {
+    font-size: 14.5px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: #f8f3ea;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .count-pill {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 500;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: rgba(243, 194, 116, 0.14);
+    border: 1px solid rgba(243, 194, 116, 0.3);
+    color: var(--gold-soft);
+  }
+
+  .chevron-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--gold-soft);
+    display: grid;
+    place-items: center;
+    font-size: 12px;
+    transition: transform 0.28s ease, background 0.18s ease;
+  }
+
+  #attn-pull-panel.collapsed .chevron-btn {
+    transform: rotate(-90deg);
+  }
+
+  .panel-body {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    flex: 1;
+    min-height: 0;
+  }
+
+  /* Controls section inside pull-down panel */
+  .controls-deck {
+    padding: 11px 14px 10px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    flex-shrink: 0;
+  }
+
+  .seg-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .seg-group {
+    display: inline-flex;
+    background: rgba(3, 6, 12, 0.58);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 7px;
+    padding: 2px;
+    gap: 2px;
+  }
+
+  .seg-btn {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    padding: 4px 9px;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: all 0.16s ease;
+  }
+
+  .seg-btn.active {
+    background: rgba(243, 194, 116, 0.22);
+    color: #ffe9c2;
+    box-shadow: inset 0 0 0 1px rgba(243, 194, 116, 0.42);
+  }
+
+  /* Cluster quick filter strip */
+  .cluster-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    padding-bottom: 2px;
+  }
+
+  .cluster-chip {
+    appearance: none;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--text-muted);
+    border-radius: 999px;
+    padding: 3px 8px;
+    font-size: 10.5px;
+    white-space: nowrap;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: all 0.15s ease;
+  }
+
+  .cluster-chip.active {
+    background: rgba(243, 194, 116, 0.16);
+    border-color: rgba(243, 194, 116, 0.48);
+    color: #fff3db;
+  }
+
+  .chip-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+  }
+
+  /* 3-Axis Gravity Weight Sliders */
+  .weights-box {
+    background: rgba(4, 7, 14, 0.48);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 8px;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .weights-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 10.5px;
+    color: var(--text-muted);
+  }
+
+  .link-reset {
+    background: none;
+    border: none;
+    color: var(--gold-core);
+    font-size: 10.5px;
+    cursor: pointer;
+    font-family: var(--font-mono);
+    opacity: 0.85;
+  }
+  .link-reset:hover { opacity: 1; text-decoration: underline; }
+
+  .slider-line {
+    display: grid;
+    grid-template-columns: 64px 1fr 38px;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+  }
+
+  .slider-label {
+    color: var(--text-muted);
+    font-size: 10.5px;
+  }
+
+  .slider-val {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    text-align: right;
+    color: var(--gold-soft);
+  }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 4px;
+    background: rgba(255, 255, 255, 0.12);
+    border-radius: 99px;
+    outline: none;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--gold-core);
+    border: 1.5px solid #fff5df;
+    box-shadow: 0 0 8px rgba(243, 194, 116, 0.65);
+    cursor: pointer;
+  }
+
+  /* Scrollable Real-time Attention Queue */
+  #attn-queue-list {
+    flex: 1;
+    min-height: 180px;
+    overflow-y: auto;
+    padding: 8px 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(243, 194, 116, 0.28) transparent;
+  }
+
+  #attn-queue-list::-webkit-scrollbar {
+    width: 5px;
+  }
+  #attn-queue-list::-webkit-scrollbar-thumb {
+    background: rgba(243, 194, 116, 0.26);
+    border-radius: 99px;
+  }
+
+  .queue-item {
+    position: relative;
+    padding: 9px 11px;
+    border-radius: 9px;
+    background: rgba(15, 21, 34, 0.54);
+    border: 1px solid rgba(255, 255, 255, 0.065);
+    cursor: pointer;
+    transition: all 0.16s ease;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .queue-item:hover {
+    background: rgba(26, 35, 56, 0.72);
+    border-color: rgba(243, 194, 116, 0.34);
+    transform: translateX(2px);
+  }
+
+  .queue-item.selected {
+    background: linear-gradient(135deg, rgba(44, 36, 26, 0.78), rgba(17, 25, 42, 0.85));
+    border-color: rgba(243, 194, 116, 0.68);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.36), inset 0 0 18px rgba(243, 194, 116, 0.08);
+  }
+
+  .q-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .q-left {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .q-rank {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--text-dim);
+    min-width: 22px;
+  }
+
+  .tier-badge {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    padding: 1px 5px;
+    border-radius: 4px;
+    letter-spacing: 0.03em;
+  }
+  .tier-P0 { background: rgba(242, 139, 102, 0.2); color: #ffab8c; border: 1px solid rgba(242, 139, 102, 0.42); }
+  .tier-P1 { background: rgba(243, 194, 116, 0.18); color: #ffd999; border: 1px solid rgba(243, 194, 116, 0.38); }
+  .tier-P2 { background: rgba(110, 212, 238, 0.16); color: #9be6fa; border: 1px solid rgba(110, 212, 238, 0.34); }
+  .tier-P3 { background: rgba(138, 155, 184, 0.16); color: #b5c3da; border: 1px solid rgba(138, 155, 184, 0.3); }
+
+  .state-live-tag {
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    padding: 0 5px;
+    border-radius: 3px;
+    background: rgba(90, 219, 181, 0.18);
+    border: 1px solid rgba(90, 219, 181, 0.45);
+    color: #8cf5d2;
+  }
+
+  .q-name {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #f3f5fa;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .q-right {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    flex-shrink: 0;
+    font-family: var(--font-mono);
+  }
+
+  .q-mins {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--gold-core);
+  }
+
+  .q-score {
+    font-size: 10.5px;
+    color: var(--text-muted);
+  }
+
+  .q-sub {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    color: var(--text-muted);
+    gap: 8px;
+  }
+
+  .q-stage {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .q-bar-track {
+    width: 100%;
+    height: 3px;
+    background: rgba(255, 255, 255, 0.07);
+    border-radius: 99px;
+    overflow: hidden;
+  }
+
+  .q-bar-fill {
+    height: 100%;
+    border-radius: 99px;
+    transition: width 0.22s ease;
+  }
+
+  /* Right Project Detail & Manual Override Card */
+  #detail-drawer {
+    position: fixed;
+    top: 66px;
+    right: 18px;
+    width: 356px;
+    max-height: calc(100vh - 84px);
+    z-index: 21;
+    background: var(--glass-bg-strong);
+    backdrop-filter: blur(24px) saturate(145%);
+    -webkit-backdrop-filter: blur(24px) saturate(145%);
+    border: 1px solid var(--border-hairline);
+    border-radius: 12px;
+    box-shadow: 0 22px 60px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 243, 219, 0.09);
+    padding: 16px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    transform: translateX(390px);
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+  }
+
+  #detail-drawer.open {
+    transform: translateX(0);
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .d-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    padding-bottom: 10px;
+  }
+
+  .d-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: #fff6e8;
+    line-height: 1.3;
+  }
+
+  .d-cluster {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 3px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .close-btn {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: var(--text-muted);
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 14px;
+  }
+  .close-btn:hover { color: #fff; border-color: var(--border-bright); }
+
+  .d-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+
+  .kpi-cell {
+    background: rgba(255, 255, 255, 0.035);
+    border: 1px solid rgba(255, 255, 255, 0.065);
+    border-radius: 7px;
+    padding: 7px 6px;
+    text-align: center;
+  }
+
+  .kpi-val {
+    font-family: var(--font-mono);
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--gold-core);
+  }
+
+  .kpi-lbl {
+    font-size: 10px;
+    color: var(--text-dim);
+    margin-top: 2px;
+  }
+
+  .d-section {
+    background: rgba(4, 7, 14, 0.5);
+    border: 1px solid rgba(255, 255, 255, 0.065);
+    border-radius: 8px;
+    padding: 10px 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 11.5px;
+  }
+
+  .d-sec-title {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--gold-soft);
+  }
+
+  .meta-kv {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    line-height: 1.45;
+  }
+
+  .meta-k {
+    color: var(--text-dim);
+    flex-shrink: 0;
+  }
+
+  .meta-v {
+    color: var(--text-main);
+    text-align: right;
+    word-break: break-all;
+    font-family: var(--font-mono);
+    font-size: 11px;
+  }
+
+  .meta-v.prose {
+    font-family: var(--font-sans);
+    font-size: 11.5px;
+  }
+
+  .meta-link {
+    color: var(--cyan-mist);
+    text-decoration: none;
+  }
+  .meta-link:hover { text-decoration: underline; }
+
+  .tier-picker {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 5px;
+  }
+
+  .tier-opt {
+    appearance: none;
+    padding: 5px 0;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+
+  .tier-opt.active {
+    background: rgba(243, 194, 116, 0.24);
+    border-color: var(--gold-core);
+    color: #fff3da;
+    font-weight: 600;
+  }
+
+  textarea.note-input {
+    width: 100%;
+    min-height: 58px;
+    resize: vertical;
+    background: rgba(2, 5, 11, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 6px;
+    padding: 7px 9px;
+    color: var(--text-main);
+    font-family: var(--font-sans);
+    font-size: 12px;
+    outline: none;
+  }
+
+  textarea.note-input:focus {
+    border-color: var(--gold-core);
+  }
+
+  .action-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .save-btn {
+    flex: 1;
+    padding: 7px 12px;
+    border-radius: 6px;
+    border: 1px solid rgba(243, 194, 116, 0.55);
+    background: linear-gradient(180deg, rgba(243, 194, 116, 0.28), rgba(196, 138, 62, 0.24));
+    color: #fff5e0;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .save-btn:hover {
+    background: linear-gradient(180deg, rgba(243, 194, 116, 0.38), rgba(196, 138, 62, 0.32));
+  }
+
+  /* Bottom-Center Subtle Orbit Hint */
+  #orbit-hint {
+    position: fixed;
+    bottom: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 15;
+    padding: 5px 14px;
+    border-radius: 999px;
+    background: rgba(7, 10, 18, 0.62);
+    border: 1px solid rgba(232, 208, 169, 0.13);
+    color: var(--text-dim);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.04em;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+
+  #toast-msg {
+    position: fixed;
+    bottom: 48px;
+    left: 50%;
+    transform: translateX(-50%) translateY(12px);
+    z-index: 40;
+    padding: 7px 16px;
+    border-radius: 8px;
+    background: rgba(14, 22, 36, 0.92);
+    border: 1px solid rgba(243, 194, 116, 0.48);
+    color: #ffecd0;
+    font-size: 12px;
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.24s ease;
+  }
+  #toast-msg.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  #win-resize-grip {
+    position: fixed;
+    right: 4px;
+    bottom: 4px;
+    width: 26px;
+    height: 26px;
+    z-index: 60;
+    cursor: nwse-resize;
+    display: flex;
+    align-items: flex-end;
+    justify-content: flex-end;
+    padding: 3px;
+    color: rgba(243, 194, 116, 0.85);
+    font-size: 14px;
+    line-height: 1;
+    border-radius: 6px;
+    background: rgba(9, 13, 22, 0.65);
+    border: 1px solid rgba(243, 194, 116, 0.35);
+    transition: all 0.18s ease;
+  }
+  #win-resize-grip:hover {
+    color: #ffe8ba;
+    border-color: rgba(243, 194, 116, 0.85);
+    background: rgba(18, 26, 42, 0.92);
+  }
+
+  #top-win-drag-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 14px;
+    z-index: 55;
+    cursor: move;
+  }
+
+  .win-edge-resizer {
+    position: fixed;
+    z-index: 56;
+  }
+  .win-edge-e { top: 14px; right: 0; bottom: 28px; width: 7px; cursor: ew-resize; }
+  .win-edge-w { top: 14px; left: 0; bottom: 14px; width: 7px; cursor: ew-resize; }
+  .win-edge-s { left: 14px; right: 28px; bottom: 0; height: 7px; cursor: ns-resize; }
+
+  #btn-drag-win {
+    cursor: move;
+  }
+
+  @media (max-width: 1360px) {
+    .telem-stat { display: none !important; }
+    #orbit-hint { left: calc(50% + 190px); }
+  }
+  @media (max-width: 960px) {
+    #orbit-hint { display: none !important; }
+  }
+
+  /* Create / Edit Project Modal */
+  #project-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    background: rgba(3, 6, 14, 0.72);
+    backdrop-filter: blur(8px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  #project-modal-backdrop.open {
+    display: flex;
+  }
+  .modal-card {
+    width: 100%;
+    max-width: 440px;
+    background: var(--glass-bg-strong);
+    border: 1px solid var(--border-bright);
+    border-radius: 14px;
+    padding: 16px 18px;
+    box-shadow: 0 22px 60px rgba(0, 0, 0, 0.65);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .modal-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--gold-soft);
+    letter-spacing: 0.04em;
+  }
+  .form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 10px;
+  }
+  .form-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .form-field.full {
+    grid-column: 1 / -1;
+  }
+  .form-label {
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+  .form-input, .form-select {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 7px 9px;
+    border-radius: 6px;
+    border: 1px solid rgba(232, 208, 169, 0.22);
+    background: rgba(6, 10, 18, 0.85);
+    color: var(--text-main);
+    font-size: 12px;
+    font-family: var(--font-sans);
+    outline: none;
+  }
+  .form-input:focus, .form-select:focus {
+    border-color: var(--gold-core);
+  }
+  .danger-btn {
+    padding: 7px 10px;
+    border-radius: 6px;
+    border: 1px solid rgba(242, 139, 102, 0.45);
+    background: rgba(242, 139, 102, 0.14);
+    color: #ffb8a0;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .danger-btn:hover {
+    background: rgba(242, 139, 102, 0.28);
+  }
+</style>
+</head>
+<body>
+  <canvas id="nebula-gl"></canvas>
+  <canvas id="cosmos-3d"></canvas>
+  <div id="hud-vignette"></div>
+  <div id="top-win-drag-bar" title="按住顶部边缘拖动整个悬浮窗"></div>
+  <div class="win-edge-resizer win-edge-e" data-resize-mode="e"></div>
+  <div class="win-edge-resizer win-edge-w" data-resize-mode="w"></div>
+  <div class="win-edge-resizer win-edge-s" data-resize-mode="s"></div>
+  <div id="win-resize-grip" data-resize-mode="se" title="按住右下角自由拖拽缩放窗口大小">◢</div>
+
+  <!-- Top-Left Real-Time Pull-Down Attention Allocation Panel -->
+  <aside id="attn-pull-panel">
+    <div class="panel-header" id="btn-toggle-drawer" title="点击收起或下拉展开实时注意力分配单">
+      <div class="brand-block">
+        <span class="brand-kicker" id="lbl-brand-kicker">NEBULA · FOCUS // 3D ORBIT</span>
+        <div class="brand-title">
+          <span>实时注意力分配单</span>
+          <span class="count-pill" id="lbl-pool-counts">0 / 0</span>
+        </div>
+      </div>
+      <div class="chevron-btn" aria-label="展开收起">▾</div>
+    </div>
+
+    <div class="panel-body">
+      <div class="controls-deck">
+        <div class="seg-row">
+          <div class="seg-group" id="pool-tabs">
+            <button class="seg-btn active" data-pool="active">活跃项目</button>
+            <button class="seg-btn" data-pool="all">全量项目</button>
+          </div>
+          <div class="seg-group" id="slice-tabs" title="深度专注时段总预算切片">
+            <button class="seg-btn" data-slice="2H">2H</button>
+            <button class="seg-btn active" data-slice="4H">4H</button>
+            <button class="seg-btn" data-slice="6H">6H</button>
+          </div>
+        </div>
+
+        <div class="cluster-strip" id="cluster-filter-strip"></div>
+
+        <div class="weights-box">
+          <div class="weights-head">
+            <span>三维引力权重实时调谐</span>
+            <button class="link-reset" id="btn-reset-weights">重置 45/30/25</button>
+          </div>
+          <div class="slider-line">
+            <span class="slider-label">卡手程度</span>
+            <input type="range" id="sl-blocker" min="0" max="100" value="45" />
+            <span class="slider-val" id="val-blocker">45%</span>
+          </div>
+          <div class="slider-line">
+            <span class="slider-label">近期排期</span>
+            <input type="range" id="sl-schedule" min="0" max="100" value="30" />
+            <span class="slider-val" id="val-schedule">30%</span>
+          </div>
+          <div class="slider-line">
+            <span class="slider-label">项目体量</span>
+            <input type="range" id="sl-size" min="0" max="100" value="25" />
+            <span class="slider-val" id="val-size">25%</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="attn-queue-list"></div>
+    </div>
+  </aside>
+
+  <!-- Top-Right Telemetry & 3D Camera Bar -->
+  <header id="top-telemetry-bar">
+    <div class="telem-stat">
+      <span class="pulse-dot"></span>
+      <span id="lbl-sync-meta">本地星域就绪</span>
+    </div>
+    <button class="hud-btn active" id="btn-add-project" title="在星域中新建一个任务星体">＋ 新建</button>
+    <button class="hud-btn" id="btn-drag-win" title="按住左键拖动悬浮窗在桌面的位置">⠿ 移窗</button>
+    <button class="hud-btn active" id="btn-autorotate" title="开启/暂停星轨自动慢速公转">自动公转</button>
+    <button class="hud-btn" id="btn-reset-view" title="复位三维俯仰倾角与视距">复位视角</button>
+    <button class="hud-btn" id="btn-win-size" title="一键切换桌面挂件窗口尺寸（也可拖右下角 ◢ 自由缩放）">尺寸:标准</button>
+    <button class="hud-btn" id="btn-transparent" title="切换桌面半透明镂空悬浮背景">桌面镂空</button>
+    <button class="hud-btn" id="btn-export-json" title="导出当前星域配置为 projects.json">导出</button>
+    <button class="hud-btn" id="btn-import-json" title="从本地 JSON 文件导入星域任务">导入</button>
+    <button class="hud-btn" id="btn-refresh-now" title="从本地 projects.json 重新读取">重载</button>
+    <input type="file" id="file-import-json" accept=".json,application/json" style="display:none" />
+  </header>
+
+  <!-- Right Project Detail & Manual Override Card -->
+  <section id="detail-drawer">
+    <div class="d-header">
+      <div>
+        <div class="d-title" id="d-proj-name">—</div>
+        <div class="d-cluster" id="d-proj-cluster">—</div>
+      </div>
+      <button class="close-btn" id="btn-close-detail" title="关闭详情卡">✕</button>
+    </div>
+
+    <div class="d-kpi-grid">
+      <div class="kpi-cell">
+        <div class="kpi-val" id="d-kpi-attn">0</div>
+        <div class="kpi-lbl">综合引力</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-val" id="d-kpi-blocker">0</div>
+        <div class="kpi-lbl">卡手度</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-val" id="d-kpi-sched">0</div>
+        <div class="kpi-lbl">排期热度</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-val" id="d-kpi-mins">0m</div>
+        <div class="kpi-lbl" id="d-kpi-mins-lbl">4H建议</div>
+      </div>
+    </div>
+
+    <div class="d-section">
+      <div class="d-sec-title">任务星体档案 // LOCAL LEDGER</div>
+      <div class="meta-kv">
+        <span class="meta-k">当前阶段</span>
+        <span class="meta-v prose" id="d-stage">—</span>
+      </div>
+      <div class="meta-kv">
+        <span class="meta-k">核心事项</span>
+        <span class="meta-v prose" id="d-topic">—</span>
+      </div>
+      <div class="meta-kv">
+        <span class="meta-k">当前卡点</span>
+        <span class="meta-v prose" id="d-blocker-reason">—</span>
+      </div>
+      <div class="meta-kv">
+        <span class="meta-k">标签分类</span>
+        <span class="meta-v" id="d-tag-info">—</span>
+      </div>
+      <div class="meta-kv">
+        <span class="meta-k">更新时间</span>
+        <span class="meta-v" id="d-updated-info">—</span>
+      </div>
+    </div>
+
+    <div class="d-section">
+      <div class="d-sec-title">快速调谐与随手记 // QUICK TUNE</div>
+      <div style="font-size:11px;color:var(--text-muted);">排期档位切换（保存后持久写入本地 projects.json 或浏览器缓存）</div>
+      <div class="tier-picker" id="d-tier-picker">
+        <button class="tier-opt" data-tier="P0">P0</button>
+        <button class="tier-opt" data-tier="P1">P1</button>
+        <button class="tier-opt" data-tier="P2">P2</button>
+        <button class="tier-opt" data-tier="P3">P3</button>
+      </div>
+
+      <div class="slider-line" style="margin-top:4px;">
+        <span class="slider-label">当前卡手度</span>
+        <input type="range" id="d-sl-blocker-ovr" min="0" max="100" value="30" />
+        <span class="slider-val" id="d-val-blocker-ovr">30</span>
+      </div>
+
+      <textarea class="note-input" id="d-note-input" placeholder="随手记下当前卡点、待办步骤或灵感备注..."></textarea>
+
+      <div class="action-row">
+        <button class="save-btn" id="btn-save-override">保存并重排星轨</button>
+        <button class="hud-btn" id="btn-edit-project">编辑</button>
+        <button class="danger-btn" id="btn-delete-project">删除</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Create / Edit Project Modal -->
+  <div id="project-modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-head">
+        <span class="modal-title" id="modal-form-title">新建任务星体</span>
+        <button class="close-btn" id="btn-close-modal" title="关闭">✕</button>
+      </div>
+      <input type="hidden" id="m-id" value="" />
+      <div class="form-grid">
+        <div class="form-field full">
+          <label class="form-label" for="m-name">任务 / 项目名称 *</label>
+          <input class="form-input" id="m-name" placeholder="例如：独立游戏 Demo / 英语口语打卡" />
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="m-cluster">所属星团</label>
+          <select class="form-select" id="m-cluster"></select>
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="m-tier">优先级档位</label>
+          <select class="form-select" id="m-tier">
+            <option value="P0">P0 · 最高优先</option>
+            <option value="P1" selected>P1 · 重点推进</option>
+            <option value="P2">P2 · 常规排期</option>
+            <option value="P3">P3 · 慢速归档</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="m-blocker">卡手程度 (0-100)</label>
+          <input class="form-input" id="m-blocker" type="number" min="0" max="100" value="45" />
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="m-size">项目体量 (0-100)</label>
+          <input class="form-input" id="m-size" type="number" min="0" max="100" value="55" />
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="m-stage">当前阶段</label>
+          <input class="form-input" id="m-stage" placeholder="如：原型验证 / 联调中" />
+        </div>
+        <div class="form-field">
+          <label class="form-label" for="m-tag">标签</label>
+          <input class="form-input" id="m-tag" placeholder="如：Python / Design" />
+        </div>
+        <div class="form-field full">
+          <label class="form-label" for="m-topic">核心事项</label>
+          <input class="form-input" id="m-topic" placeholder="一句话写清当前推进目标" />
+        </div>
+        <div class="form-field full">
+          <label class="form-label" for="m-reason">当前卡点</label>
+          <input class="form-input" id="m-reason" placeholder="是什么卡住了推进节奏？" />
+        </div>
+        <div class="form-field full" style="flex-direction:row;align-items:center;gap:8px;margin-top:2px;">
+          <input type="checkbox" id="m-active" checked />
+          <label class="form-label" for="m-active" style="cursor:pointer;">显示在「活跃项目」星轨中（取消勾选则归档至深空）</label>
+        </div>
+      </div>
+      <div class="action-row" style="margin-top:4px;">
+        <button class="save-btn" id="btn-submit-project">保存星体并注入星域</button>
+        <button class="hud-btn" id="btn-cancel-modal">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="orbit-hint">拖拽星图 360° 旋转倾角 · 滚轮缩放视距 · 点击左侧队列最短弧度对准前景焦点</div>
+  <div id="toast-msg"></div>
+
+<script>
+  window.__ATTN_SNAPSHOT__ = /*__ATTN_SNAPSHOT_PLACEHOLDER__*/null;
+</script>
+<script>
+(() => {
+  "use strict";
+
+  const TIER_SCORES = { P0: 100.0, P1: 78.0, P2: 52.0, P3: 20.0 };
+  const SLICE_MINUTES = { "2H": 120, "4H": 240, "6H": 360 };
+  const LS_DATA_KEY = "nebula_focus_local_v1";
+
+  const state = {
+    snapshot: null,
+    projects: [],
+    clusters: [],
+    serverOnline: false,
+    poolMode: "active",     // "active" | "all"
+    clusterFilter: "all",
+    timeSlice: "4H",
+    weights: { blocker: 45, schedule: 30, size: 25 },
+    selectedProjectId: null,
+    transparentMode: new URLSearchParams(window.location.search).get("transparent") === "1",
+
+    // Right-handed 3D Turntable Camera State
+    orbYaw: -0.32,
+    orbPitch: 0.40,
+    velYaw: 0.0,
+    velPitch: 0.0,
+    targetYaw: null,
+    targetPitch: null,
+    zoom: 1.0,
+    targetZoom: 1.0,
+    autoRotate: true,
+    isDragging: false,
+    dragMoved: false,
+    lastMouseX: 0,
+    lastMouseY: 0,
+    coreScreenX: 0.5,
+    coreScreenY: 0.5,
+
+    // Interactive hit targets populated each frame (front-most last)
+    hitNodes: [],
+    hoveredId: null,
+
+    // Detail form working state
+    editTier: "P1",
+    editBlockerOvr: 30,
+  };
+
+  function showToast(text) {
+    const el = document.getElementById("toast-msg");
+    el.textContent = text;
+    el.classList.add("show");
+    clearTimeout(showToast._timer);
+    showToast._timer = setTimeout(() => el.classList.remove("show"), 2400);
+  }
+
+  function loadLocalBrowserData() {
+    try {
+      const raw = window.localStorage.getItem(LS_DATA_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return (parsed && Array.isArray(parsed.projects)) ? parsed : null;
+    } catch (err) {
+      console.warn("localStorage unavailable:", err);
+      return null;
+    }
+  }
+
+  function saveLocalBrowserData(snap) {
+    try {
+      if (!snap || !Array.isArray(snap.projects)) return;
+      window.localStorage.setItem(LS_DATA_KEY, JSON.stringify({
+        schema_version: "1.0.0",
+        updated_at_utc: new Date().toISOString().replace(/\.\d+Z$/, "Z"),
+        clusters: snap.clusters || state.clusters,
+        projects: snap.projects,
+      }));
+    } catch (err) {
+      console.warn("localStorage write skipped:", err);
+    }
+  }
+
+  function hexToRgb(hex) {
+    const clean = (hex || "#f3c274").replace("#", "");
+    const num = parseInt(clean.length === 3 ? clean.split("").map(c => c + c).join("") : clean, 16);
+    return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
+  }
+
+  function normalizeWeights(w) {
+    const wb = Math.max(0, Number(w.blocker) || 0);
+    const ws = Math.max(0, Number(w.schedule) || 0);
+    const wz = Math.max(0, Number(w.size) || 0);
+    const sum = wb + ws + wz;
+    if (sum <= 1e-6) return { blocker: 1 / 3, schedule: 1 / 3, size: 1 / 3 };
+    return { blocker: wb / sum, schedule: ws / sum, size: wz / sum };
+  }
+
+  function allocateMinutesHamilton(list, totalMinutes, activeOnly) {
+    const out = {};
+    list.forEach(p => { out[p.id] = 0; });
+    if (!list.length || totalMinutes <= 0) return out;
+    let eligible = activeOnly ? list.filter(p => p.is_active) : list.slice();
+    if (!eligible.length) eligible = list.slice();
+
+    const masses = eligible.map(p => ({
+      id: p.id,
+      score: Math.max(0, p.attention_score),
+      mass: Math.pow(Math.max(0, p.attention_score) + 1.0, 1.35),
+    }));
+    const totalMass = masses.reduce((acc, m) => acc + m.mass, 0);
+    let floorSum = 0;
+    const quotas = masses.map(m => {
+      const exact = totalMass > 0 ? (m.mass / totalMass) * totalMinutes : totalMinutes / masses.length;
+      const flr = Math.floor(exact);
+      floorSum += flr;
+      out[m.id] = flr;
+      return { id: m.id, rem: exact - flr, score: m.score };
+    });
+
+    let remMins = totalMinutes - floorSum;
+    quotas.sort((a, b) => (b.rem - a.rem) || (b.score - a.score) || a.id.localeCompare(b.id));
+    for (let i = 0; i < remMins; i++) {
+      out[quotas[i % quotas.length].id] += 1;
+    }
+    return out;
+  }
+
+  function recomputeScoresAndLayout() {
+    if (!state.snapshot) return;
+    const nw = normalizeWeights(state.weights);
+    document.getElementById("val-blocker").textContent = `${Math.round(nw.blocker * 100)}%`;
+    document.getElementById("val-schedule").textContent = `${Math.round(nw.schedule * 100)}%`;
+    document.getElementById("val-size").textContent = `${Math.round(nw.size * 100)}%`;
+
+    const clusterGroups = {};
+    const clusterMap = {};
+    state.clusters.forEach(c => {
+      clusterGroups[c.id] = [];
+      clusterMap[c.id] = c;
+    });
+    const fallbackCluster = state.clusters[0] || { id: "default", name: "星团", color: "#f3c274" };
+
+    const enriched = (state.snapshot.projects || []).map(raw => {
+      const c = clusterMap[raw.cluster_id] || fallbackCluster;
+      const p = {
+        ...raw,
+        cluster_id: c.id,
+        cluster_name: raw.cluster_name || c.name,
+        cluster_color: raw.cluster_color || c.color,
+        allocated_minutes: { ...(raw.allocated_minutes || {}) },
+      };
+
+      const blocker = Math.max(0, Math.min(100, Number(p.blocker_score ?? 30)));
+      const tier = TIER_SCORES[p.schedule_tier] ? p.schedule_tier : "P2";
+      p.schedule_tier = tier;
+      p.is_active = p.is_active !== false;
+      p.is_archived = !p.is_active;
+
+      const tierScore = TIER_SCORES[tier] || 52.0;
+      const recencyHeat = Math.max(0, Math.min(100, Number(p.recency_heat ?? 75.0)));
+      const sizeScore = Math.max(0, Math.min(100, Number(p.size_score ?? 50.0)));
+      p.blocker_score = Math.round(blocker * 100) / 100;
+      p.size_score = Math.round(sizeScore * 100) / 100;
+      p.schedule_score = Math.round(Math.min(100, 0.65 * tierScore + 0.35 * recencyHeat) * 100) / 100;
+      p.attention_score = Math.round(
+        (nw.blocker * p.blocker_score + nw.schedule * p.schedule_score + nw.size * p.size_score) * 100
+      ) / 100;
+
+      if (!clusterGroups[p.cluster_id]) clusterGroups[p.cluster_id] = [];
+      clusterGroups[p.cluster_id].push(p);
+      return p;
+    });
+
+    enriched.sort((a, b) => (b.attention_score - a.attention_score) || (Number(b.is_active) - Number(a.is_active)) || a.id.localeCompare(b.id));
+    enriched.forEach((p, idx) => { p.rank = idx + 1; });
+
+    const activeOnlyAlloc = state.poolMode === "active";
+    ["2H", "4H", "6H"].forEach(k => {
+      const alloc = allocateMinutesHamilton(enriched, SLICE_MINUTES[k], activeOnlyAlloc);
+      enriched.forEach(p => { p.allocated_minutes[k] = alloc[p.id] || 0; });
+    });
+
+    // Assign deterministic 3D orbital coordinates around each parent jellyfish nebula cluster
+    state.clusters.forEach((cluster, cIdx) => {
+      const rad = (cluster.orbit_angle_deg * Math.PI) / 180.0;
+      cluster.wx = Math.cos(rad) * cluster.orbit_radius;
+      cluster.wz = Math.sin(rad) * cluster.orbit_radius;
+      cluster.wy = cluster.orbit_y || ((cIdx % 2 === 0 ? 1 : -1) * 22);
+
+      const members = (clusterGroups[cluster.id] || []).slice().sort((a, b) => a.id.localeCompare(b.id));
+      members.forEach((p, mIdx) => {
+        const ringIdx = Math.floor(mIdx / 6);
+        const slotInRing = mIdx % 6;
+        const countInRing = Math.min(6, members.length - ringIdx * 6);
+        const subAngle = (slotInRing / Math.max(1, countInRing)) * Math.PI * 2 + cIdx * 0.65 + ringIdx * 0.5;
+        const subRadius = 46 + ringIdx * 28 + (mIdx % 2) * 7;
+        const subY = ((mIdx % 3) - 1) * 16;
+        p.localAngle = subAngle;
+        p.localRadius = subRadius;
+        p.localY = subY;
+        p.wx = cluster.wx + Math.cos(subAngle) * subRadius;
+        p.wz = cluster.wz + Math.sin(subAngle) * subRadius;
+        p.wy = cluster.wy + subY;
+      });
+    });
+
+    state.projects = enriched;
+    renderQueueList();
+    if (state.selectedProjectId) {
+      const sel = state.projects.find(p => p.id === state.selectedProjectId);
+      if (sel) populateDetailDrawer(sel, false);
+    }
+  }
+
+  function renderClusterChips() {
+    const strip = document.getElementById("cluster-filter-strip");
+    strip.innerHTML = "";
+    const allBtn = document.createElement("button");
+    allBtn.className = `cluster-chip ${state.clusterFilter === "all" ? "active" : ""}`;
+    allBtn.textContent = "全部星团";
+    allBtn.onclick = () => { state.clusterFilter = "all"; renderClusterChips(); renderQueueList(); };
+    strip.appendChild(allBtn);
+
+    state.clusters.forEach(c => {
+      const btn = document.createElement("button");
+      btn.className = `cluster-chip ${state.clusterFilter === c.id ? "active" : ""}`;
+      btn.innerHTML = `<span class="chip-dot" style="background:${c.color}"></span><span>${c.name.replace("星团", "")}</span>`;
+      btn.onclick = () => {
+        state.clusterFilter = (state.clusterFilter === c.id) ? "all" : c.id;
+        renderClusterChips();
+        renderQueueList();
+      };
+      strip.appendChild(btn);
+    });
+  }
+
+  function renderQueueList() {
+    const listEl = document.getElementById("attn-queue-list");
+    const activeTotal = state.projects.filter(p => p.is_active).length;
+    document.getElementById("lbl-pool-counts").textContent = `${activeTotal} 活跃 / ${state.projects.length} 全量`;
+
+    const filtered = state.projects.filter(p => {
+      if (state.poolMode === "active" && !p.is_active) return false;
+      if (state.clusterFilter !== "all" && p.cluster_id !== state.clusterFilter) return false;
+      return true;
+    });
+
+    const sliceTotal = SLICE_MINUTES[state.timeSlice] || 240;
+    const maxMins = Math.max(1, ...filtered.map(p => p.allocated_minutes[state.timeSlice] || 0));
+
+    listEl.innerHTML = "";
+    filtered.forEach((p, idx) => {
+      const mins = p.allocated_minutes[state.timeSlice] || 0;
+      const pctWidth = Math.max(4, Math.round((mins / maxMins) * 100));
+      const row = document.createElement("div");
+      row.className = `queue-item ${state.selectedProjectId === p.id ? "selected" : ""}`;
+      row.dataset.pid = p.id;
+
+      const liveBadge = p.has_realtime_state ? `<span class="state-live-tag">STATE</span>` : "";
+      const noteText = p.note ? ` · ${p.note}` : "";
+
+      row.innerHTML = `
+        <div class="q-top">
+          <div class="q-left">
+            <span class="q-rank">#${idx + 1}</span>
+            <span class="tier-badge tier-${p.schedule_tier}">${p.schedule_tier}</span>
+            ${liveBadge}
+            <span class="q-name">${escapeHtml(p.name)}</span>
+          </div>
+          <div class="q-right">
+            <span class="q-mins">${mins}m</span>
+            <span class="q-score">${p.attention_score.toFixed(1)}</span>
+          </div>
+        </div>
+        <div class="q-sub">
+          <span class="q-stage">${escapeHtml(p.stage)}${escapeHtml(noteText)}</span>
+          <span style="color:${p.cluster_color};flex-shrink:0;font-size:10px;">● ${escapeHtml(p.cluster_name.replace("星团", ""))}</span>
+        </div>
+        <div class="q-bar-track">
+          <div class="q-bar-fill" style="width:${pctWidth}%;background:linear-gradient(90deg, ${p.cluster_color}, #f3c274);"></div>
+        </div>
+      `;
+
+      row.addEventListener("click", () => focusProject(p.id, true));
+      listEl.appendChild(row);
+    });
+  }
+
+  function escapeHtml(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function shortestAngleDelta(fromRad, toRad) {
+    let diff = (toRad - fromRad) % (Math.PI * 2);
+    if (diff > Math.PI) diff -= Math.PI * 2;
+    if (diff < -Math.PI) diff += Math.PI * 2;
+    return diff;
+  }
+
+  function focusProject(projectId, openDrawer = true) {
+    const p = state.projects.find(item => item.id === projectId);
+    if (!p) return;
+    state.selectedProjectId = p.id;
+
+    // Rotate 3D turntable via shortest arc so (p.wx, p.wy, p.wz) lands directly in front (+Z camera hemisphere, x=0)
+    // In camera rotation: rx = wx*cos(yaw) + wz*sin(yaw), rz1 = -wx*sin(yaw) + wz*cos(yaw)
+    // Setting rx = 0 with rz1 > 0 => desiredYaw = atan2(-wx, wz)
+    const desiredYaw = Math.atan2(-p.wx, p.wz);
+    state.targetYaw = state.orbYaw + shortestAngleDelta(state.orbYaw, desiredYaw);
+    const horizDist = Math.hypot(p.wx, p.wz) || 1;
+    const desiredPitch = Math.max(-0.75, Math.min(0.82, Math.atan2(p.wy, horizDist) + 0.30));
+    state.targetPitch = desiredPitch;
+    state.velYaw = 0;
+    state.velPitch = 0;
+
+    renderQueueList();
+    if (openDrawer) {
+      populateDetailDrawer(p, true);
+      document.getElementById("detail-drawer").classList.add("open");
+    }
+  }
+
+  function populateDetailDrawer(p, resetFormInputs = true) {
+    document.getElementById("d-proj-name").textContent = p.name;
+    document.getElementById("d-proj-cluster").innerHTML =
+      `<span class="chip-dot" style="background:${p.cluster_color}"></span>` +
+      `<span>${escapeHtml(p.cluster_name)} · ${p.is_active ? "活跃星体" : "深空归档"}</span>`;
+
+    document.getElementById("d-kpi-attn").textContent = p.attention_score.toFixed(1);
+    document.getElementById("d-kpi-blocker").textContent = p.blocker_score.toFixed(0);
+    document.getElementById("d-kpi-sched").textContent = p.schedule_score.toFixed(0);
+    document.getElementById("d-kpi-mins").textContent = `${p.allocated_minutes[state.timeSlice] || 0}m`;
+    document.getElementById("d-kpi-mins-lbl").textContent = `${state.timeSlice}建议`;
+
+    document.getElementById("d-stage").textContent = p.stage || "进行中";
+    document.getElementById("d-topic").textContent = p.topic || "暂无摘要";
+    document.getElementById("d-blocker-reason").textContent = p.blocker_reason || "无明显阻塞";
+    document.getElementById("d-tag-info").textContent = p.tag || "通用任务";
+    document.getElementById("d-updated-info").textContent = (p.updated_at_utc || "").replace("T", " ").replace("Z", " UTC") || "刚刚";
+
+    if (resetFormInputs) {
+      state.editTier = p.schedule_tier || "P1";
+      state.editBlockerOvr = Math.round(Number(p.blocker_score ?? 30));
+      document.getElementById("d-sl-blocker-ovr").value = String(state.editBlockerOvr);
+      document.getElementById("d-val-blocker-ovr").textContent = String(state.editBlockerOvr);
+      document.getElementById("d-note-input").value = p.note || "";
+      syncTierButtons();
+    }
+  }
+
+  function syncTierButtons() {
+    document.querySelectorAll("#d-tier-picker .tier-opt").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.tier === state.editTier);
+    });
+  }
+
+  async function persistOverride() {
+    const pid = state.selectedProjectId;
+    if (!pid) return;
+    const payload = {
+      project: pid,
+      schedule_tier: state.editTier,
+      blocker_override: state.editBlockerOvr,
+      note: document.getElementById("d-note-input").value.trim(),
+      is_active: state.editTier !== "P3",
+    };
+
+    if (window.location.protocol.startsWith("http")) {
+      try {
+        const resp = await fetch("/api/override", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (resp.ok) {
+          const updatedSnap = await resp.json();
+          if (updatedSnap && updatedSnap.projects) {
+            state.serverOnline = true;
+            ingestSnapshot(updatedSnap, { keepSelection: pid });
+            showToast("已保存至本地 projects.json 并重排星轨");
+            return;
+          }
+        }
+      } catch (err) {
+        console.info("Local server unavailable, saving to localStorage:", err);
+      }
+    }
+
+    const idx = (state.snapshot.projects || []).findIndex(x => x.id === pid);
+    if (idx >= 0) {
+      const target = { ...state.snapshot.projects[idx] };
+      target.schedule_tier = payload.schedule_tier;
+      target.blocker_score = payload.blocker_override;
+      target.note = payload.note;
+      target.is_active = payload.is_active;
+      target.updated_at_utc = new Date().toISOString().replace(/\.\d+Z$/, "Z");
+      state.snapshot.projects[idx] = target;
+      saveLocalBrowserData(state.snapshot);
+      recomputeScoresAndLayout();
+      const sel = state.projects.find(p => p.id === pid);
+      if (sel) populateDetailDrawer(sel, true);
+      showToast("已保存至本地浏览器缓存并重排星轨");
+    }
+  }
+
+  function openProjectModal(projectToEdit = null) {
+    const select = document.getElementById("m-cluster");
+    select.innerHTML = state.clusters
+      .map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`)
+      .join("");
+
+    const isEdit = Boolean(projectToEdit);
+    document.getElementById("modal-form-title").textContent = isEdit ? "编辑任务星体" : "新建任务星体";
+    document.getElementById("m-id").value = isEdit ? projectToEdit.id : "";
+    document.getElementById("m-name").value = isEdit ? projectToEdit.name : "";
+    document.getElementById("m-cluster").value = isEdit ? projectToEdit.cluster_id : (state.clusters[0]?.id || "game");
+    document.getElementById("m-tier").value = isEdit ? (projectToEdit.schedule_tier || "P1") : "P1";
+    document.getElementById("m-blocker").value = String(isEdit ? Math.round(projectToEdit.blocker_score ?? 40) : 45);
+    document.getElementById("m-size").value = String(isEdit ? Math.round(projectToEdit.size_score ?? 55) : 55);
+    document.getElementById("m-stage").value = isEdit ? (projectToEdit.stage || "") : "进行中";
+    document.getElementById("m-tag").value = isEdit ? (projectToEdit.tag || "") : "";
+    document.getElementById("m-topic").value = isEdit ? (projectToEdit.topic || "") : "";
+    document.getElementById("m-reason").value = isEdit ? (projectToEdit.blocker_reason || "") : "";
+    document.getElementById("m-active").checked = isEdit ? (projectToEdit.is_active !== false) : true;
+
+    document.getElementById("project-modal-backdrop").classList.add("open");
+    setTimeout(() => document.getElementById("m-name").focus(), 40);
+  }
+
+  function closeProjectModal() {
+    document.getElementById("project-modal-backdrop").classList.remove("open");
+  }
+
+  async function submitProjectModal() {
+    const name = document.getElementById("m-name").value.trim();
+    if (!name) {
+      showToast("请先输入任务 / 项目名称");
+      return;
+    }
+    const payload = {
+      id: document.getElementById("m-id").value.trim(),
+      name,
+      cluster_id: document.getElementById("m-cluster").value,
+      schedule_tier: document.getElementById("m-tier").value,
+      blocker_score: Math.max(0, Math.min(100, Number(document.getElementById("m-blocker").value) || 0)),
+      size_score: Math.max(0, Math.min(100, Number(document.getElementById("m-size").value) || 50)),
+      recency_heat: 92,
+      stage: document.getElementById("m-stage").value.trim() || "进行中",
+      tag: document.getElementById("m-tag").value.trim(),
+      topic: document.getElementById("m-topic").value.trim(),
+      blocker_reason: document.getElementById("m-reason").value.trim(),
+      is_active: document.getElementById("m-active").checked,
+    };
+
+    if (window.location.protocol.startsWith("http")) {
+      try {
+        const resp = await fetch("/api/project", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (resp.ok) {
+          const updatedSnap = await resp.json();
+          if (updatedSnap && updatedSnap.projects) {
+            state.serverOnline = true;
+            closeProjectModal();
+            ingestSnapshot(updatedSnap);
+            showToast(payload.id ? `已更新星体 · ${name}` : `已新建星体 · ${name}`);
+            return;
+          }
+        }
+      } catch (err) {
+        console.info("Server unavailable, saving project to localStorage:", err);
+      }
+    }
+
+    // Pure browser localStorage fallback
+    const list = (state.snapshot.projects || []).slice();
+    const nowIso = new Date().toISOString().replace(/\.\d+Z$/, "Z");
+    const c = state.clusters.find(x => x.id === payload.cluster_id) || state.clusters[0];
+    if (payload.id) {
+      const idx = list.findIndex(x => x.id === payload.id);
+      if (idx >= 0) {
+        list[idx] = { ...list[idx], ...payload, cluster_name: c.name, cluster_color: c.color, updated_at_utc: nowIso };
+      }
+    } else {
+      const newId = "item-" + Date.now().toString(36);
+      list.push({ ...payload, id: newId, cluster_name: c.name, cluster_color: c.color, note: "", updated_at_utc: nowIso });
+    }
+    state.snapshot = { ...state.snapshot, projects: list, generated_at_utc: nowIso };
+    saveLocalBrowserData(state.snapshot);
+    closeProjectModal();
+    ingestSnapshot(state.snapshot);
+    showToast(payload.id ? `已更新星体（本地缓存）· ${name}` : `已新建星体（本地缓存）· ${name}`);
+  }
+
+  async function deleteCurrentProject() {
+    const pid = state.selectedProjectId;
+    if (!pid) return;
+    const target = state.projects.find(p => p.id === pid);
+    const label = target ? target.name : pid;
+    if (!window.confirm(`确定要从星域中移除「${label}」吗？`)) return;
+
+    if (window.location.protocol.startsWith("http")) {
+      try {
+        const resp = await fetch("/api/project/delete", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: pid }),
+        });
+        if (resp.ok) {
+          const updatedSnap = await resp.json();
+          if (updatedSnap && updatedSnap.projects) {
+            state.serverOnline = true;
+            ingestSnapshot(updatedSnap);
+            showToast(`已移除星体 · ${label}`);
+            return;
+          }
+        }
+      } catch (err) {
+        console.info("Server unavailable, deleting from localStorage:", err);
+      }
+    }
+
+    state.snapshot.projects = (state.snapshot.projects || []).filter(x => x.id !== pid);
+    saveLocalBrowserData(state.snapshot);
+    ingestSnapshot(state.snapshot);
+    showToast(`已移除星体（本地缓存）· ${label}`);
+  }
+
+  function exportProjectsJson() {
+    if (!state.snapshot) return;
+    const payload = {
+      schema_version: "1.0.0",
+      updated_at_utc: new Date().toISOString().replace(/\.\d+Z$/, "Z"),
+      clusters: state.clusters,
+      projects: state.snapshot.projects || [],
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "projects.json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast("已导出 projects.json");
+  }
+
+  async function importProjectsJson(file) {
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      if (!parsed || !Array.isArray(parsed.projects)) {
+        showToast("导入失败：JSON 必须包含 projects 数组");
+        return;
+      }
+      if (window.location.protocol.startsWith("http")) {
+        try {
+          const resp = await fetch("/api/import", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(parsed),
+          });
+          if (resp.ok) {
+            const snap = await resp.json();
+            state.serverOnline = true;
+            ingestSnapshot(snap);
+            showToast(`已导入 ${snap.projects.length} 项任务并写入 projects.json`);
+            return;
+          }
+        } catch (err) {
+          console.info("Server import unavailable, saving to localStorage:", err);
+        }
+      }
+      const nextSnap = {
+        schema_version: "1.0.0",
+        generated_at_utc: new Date().toISOString().replace(/\.\d+Z$/, "Z"),
+        clusters: Array.isArray(parsed.clusters) && parsed.clusters.length ? parsed.clusters : state.clusters,
+        projects: parsed.projects,
+        meta: { total_projects: parsed.projects.length },
+      };
+      saveLocalBrowserData(nextSnap);
+      ingestSnapshot(nextSnap);
+      showToast(`已导入 ${parsed.projects.length} 项任务至本地缓存`);
+    } catch (err) {
+      showToast("导入失败：JSON 格式无效");
+    }
+  }
+
+  function ingestSnapshot(snap, options = {}) {
+    state.snapshot = snap;
+    state.clusters = (snap.clusters || []).map(c => ({ ...c }));
+    const total = (snap.projects || []).length;
+    const active = (snap.projects || []).filter(p => p.is_active !== false).length;
+    const modeLabel = state.serverOnline ? "本地 JSON 实时持久化" : "纯前端浏览器本地缓存";
+    document.getElementById("lbl-sync-meta").textContent =
+      `本地星域 · ${state.clusters.length}星团 · ${active}/${total}项 · ${modeLabel}`;
+
+    const keepPid = options.keepSelection || null;
+    if (!keepPid) {
+      state.clusterFilter = "all";
+      document.getElementById("detail-drawer").classList.remove("open");
+      state.selectedProjectId = null;
+    }
+    renderClusterChips();
+    recomputeScoresAndLayout();
+    if (keepPid) {
+      const sel = state.projects.find(p => p.id === keepPid);
+      if (sel) populateDetailDrawer(sel, true);
+    }
+  }
+
+  /* =========================================================================
+   * LAYER 1: WebGL GLSL Real-time Shader — Milky Way, Dark Dust Rift, God-Rays & ACES
+   * ========================================================================= */
+  function initNebulaWebGL() {
+    const canvas = document.getElementById("nebula-gl");
+    const gl = canvas.getContext("webgl", { alpha: true, antialias: false, premultipliedAlpha: false });
+    if (!gl) {
+      console.warn("WebGL unavailable; using CSS deep space backdrop.");
+      return null;
+    }
+
+    const vsSource = `
+      attribute vec2 a_pos;
+      varying vec2 v_uv;
+      void main() {
+        v_uv = a_pos * 0.5 + 0.5;
+        gl_Position = vec4(a_pos, 0.0, 1.0);
+      }
+    `;
+
+    const fsSource = `
+      precision highp float;
+      varying vec2 v_uv;
+      uniform vec2 u_res;
+      uniform float u_time;
+      uniform vec2 u_cam;
+      uniform vec2 u_core;
+      uniform float u_transparent;
+
+      float hash21(vec2 p) {
+        p = fract(p * vec2(234.34, 435.345));
+        p += dot(p, p + 34.23);
+        return fract(p.x * p.y);
+      }
+
+      float noise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        float a = hash21(i);
+        float b = hash21(i + vec2(1.0, 0.0));
+        float c = hash21(i + vec2(0.0, 1.0));
+        float d = hash21(i + vec2(1.0, 1.0));
+        return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+      }
+
+      float fbm(vec2 p) {
+        float v = 0.0;
+        float amp = 0.5;
+        mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+        for (int i = 0; i < 6; i++) {
+          v += amp * noise(p);
+          p = rot * p * 2.03 + vec2(17.1, 31.7);
+          amp *= 0.5;
+        }
+        return v;
+      }
+
+      vec3 acesFilm(vec3 x) {
+        float a = 2.51;
+        float b = 0.03;
+        float c = 2.43;
+        float d = 0.59;
+        float e = 0.14;
+        return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+      }
+
+      float starLayer(vec2 uv, float scale, float seed) {
+        vec2 gv = fract(uv * scale) - 0.5;
+        vec2 id = floor(uv * scale) + seed;
+        float n = hash21(id);
+        if (n < 0.91) return 0.0;
+        vec2 offset = vec2(hash21(id + 1.3) - 0.5, hash21(id + 7.9) - 0.5) * 0.72;
+        float d = length(gv - offset);
+        float twinkle = 0.78 + 0.22 * sin(u_time * (1.5 + n * 4.0) + n * 60.0);
+        float brightness = smoothstep(0.085, 0.0, d) * pow((n - 0.91) / 0.09, 1.8);
+        return brightness * twinkle;
+      }
+
+      void main() {
+        vec2 aspect = vec2(u_res.x / max(u_res.y, 1.0), 1.0);
+        vec2 p = (v_uv - 0.5) * aspect;
+
+        // Subtle spherical parallax linked to 3D turntable yaw & pitch
+        vec2 parallax = vec2(u_cam.x * 0.22, u_cam.y * 0.16);
+        vec2 sp = p + parallax;
+
+        // Diagonal Milky Way coordinate frame (~33 deg inclination)
+        float ang = -0.58;
+        mat2 galRot = mat2(cos(ang), -sin(ang), sin(ang), cos(ang));
+        vec2 gp = galRot * sp;
+
+        // Domain-warped galactic gas filaments
+        vec2 q = vec2(fbm(gp * 2.1 + vec2(0.0, u_time * 0.006)), fbm(gp * 2.1 + vec2(5.2, 1.3)));
+        vec2 r = vec2(fbm(gp * 3.4 + 2.2 * q + vec2(1.7, 9.2)), fbm(gp * 3.4 + 2.2 * q + vec2(8.3, 2.8)));
+        float gas = fbm(gp * 2.6 + 1.75 * r);
+
+        // Luminous Milky Way spine
+        float bandProfile = exp(-abs(gp.y + (gas - 0.5) * 0.26) * 4.2);
+        float coreBulge = exp(-dot(gp * vec2(0.85, 2.3), gp * vec2(0.85, 2.3)) * 2.1);
+
+        // Dark Molecular Dust Rift carving along the galactic equator
+        float riftNoise = fbm(gp * vec2(3.8, 7.5) + r * 1.4 + vec2(3.1, -0.4));
+        float dustLane = smoothstep(0.42, 0.68, riftNoise) * exp(-abs(gp.y + (q.x - 0.5) * 0.14) * 10.5);
+
+        // Cosmic Epic Palette (deep void, teal-cyan creation gas, warm champagne-gold stellar core, amber dust)
+        vec3 deepVoid = vec3(0.008, 0.013, 0.026);
+        vec3 nebulaTeal = vec3(0.055, 0.21, 0.29) * smoothstep(0.28, 0.88, gas) * (bandProfile * 0.85 + 0.18);
+        vec3 pillarsAmber = vec3(0.42, 0.22, 0.09) * pow(gas, 2.2) * bandProfile * 1.35;
+        vec3 galacticGold = vec3(0.68, 0.49, 0.28) * (bandProfile * 0.58 + coreBulge * 0.72) * (0.55 + 0.75 * gas);
+        vec3 violetVeil = vec3(0.11, 0.07, 0.20) * smoothstep(0.35, 0.85, r.y) * exp(-abs(gp.y - 0.16) * 3.8);
+
+        vec3 col = deepVoid + nebulaTeal + pillarsAmber + galacticGold + violetVeil;
+
+        // Absorb light in the dark molecular dust rift (with warm backlit rim scatter)
+        col *= mix(1.0, 0.16, dustLane * 0.92);
+        col += vec3(0.28, 0.13, 0.05) * dustLane * pow(gas, 2.0) * 0.55;
+
+        // Volumetric Tyndall Stellar God-Rays from Central Star Core
+        vec2 coreDelta = (v_uv - u_core) * aspect;
+        float coreDist = length(coreDelta);
+        float rayAngle = atan(coreDelta.y, coreDelta.x);
+        float rayPattern = fbm(vec2(rayAngle * 5.5, coreDist * 2.4 - u_time * 0.05));
+        float tyndall = exp(-coreDist * 3.1) * (0.45 + 0.85 * smoothstep(0.32, 0.78, rayPattern));
+        col += vec3(0.85, 0.62, 0.32) * tyndall * 0.48;
+
+        // Multi-scale crisp starfield (attenuated behind dark dust lanes)
+        float stars = 0.0;
+        stars += starLayer(sp * 0.9, 26.0, 11.0) * 1.15;
+        stars += starLayer(sp * 1.1, 58.0, 37.0) * 0.75;
+        stars += starLayer(gp * vec2(1.0, 1.5), 115.0, 73.0) * bandProfile * 0.95;
+        vec3 starTint = mix(vec3(0.78, 0.88, 1.0), vec3(1.0, 0.86, 0.66), hash21(floor(sp * 40.0)));
+        col += starTint * stars * (1.0 - dustLane * 0.72);
+
+        // ACES Filmic Tone Mapping + subtle anti-banding dither
+        col = acesFilm(col * 1.12);
+        col += (hash21(gl_FragCoord.xy + fract(u_time)) - 0.5) / 255.0;
+
+        if (u_transparent > 0.5) {
+          float luma = dot(col, vec3(0.299, 0.587, 0.114));
+          float alpha = clamp(smoothstep(0.025, 0.36, luma) * 0.82, 0.0, 0.88);
+          gl_FragColor = vec4(col, alpha);
+        } else {
+          gl_FragColor = vec4(col, 1.0);
+        }
+      }
+    `;
+
+    function compile(type, src) {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+        console.error("Shader compile error:", gl.getShaderInfoLog(s));
+        return null;
+      }
+      return s;
+    }
+
+    const vs = compile(gl.VERTEX_SHADER, vsSource);
+    const fs = compile(gl.FRAGMENT_SHADER, fsSource);
+    if (!vs || !fs) return null;
+
+    const prog = gl.createProgram();
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fs);
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      console.error("Program link error:", gl.getProgramInfoLog(prog));
+      return null;
+    }
+
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW);
+
+    const aPos = gl.getAttribLocation(prog, "a_pos");
+    const uRes = gl.getUniformLocation(prog, "u_res");
+    const uTime = gl.getUniformLocation(prog, "u_time");
+    const uCam = gl.getUniformLocation(prog, "u_cam");
+    const uCore = gl.getUniformLocation(prog, "u_core");
+    const uTrans = gl.getUniformLocation(prog, "u_transparent");
+
+    return {
+      render(timeSec) {
+        const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+        const w = Math.floor(window.innerWidth * dpr);
+        const h = Math.floor(window.innerHeight * dpr);
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+          gl.viewport(0, 0, w, h);
+        }
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.useProgram(prog);
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.enableVertexAttribArray(aPos);
+        gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+        gl.uniform2f(uRes, w, h);
+        gl.uniform1f(uTime, timeSec);
+        gl.uniform2f(uCam, Math.sin(state.orbYaw), state.orbPitch);
+        gl.uniform2f(uCore, state.coreScreenX, 1.0 - state.coreScreenY);
+        gl.uniform1f(uTrans, state.transparentMode ? 1.0 : 0.0);
+        gl.drawArrays(gl.TRIANGLES, 0, 6);
+      },
+    };
+  }
+
+  /* =========================================================================
+   * LAYER 2: 3D Cosmic Neural Soma, Trailing Tassel Plume & Synaptic Nebula Graph
+   *          (True 3D Perspective Projection + Front/Back Hemisphere Depth Sorting)
+   * ========================================================================= */
+  const canvas3d = document.getElementById("cosmos-3d");
+  const ctx = canvas3d.getContext("2d");
+
+  // Deterministic pseudo-random helper for organic neural geometry
+  function seededUnit(seed) {
+    const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453123;
+    return x - Math.floor(x);
+  }
+
+  // Precompute 26 3D Trailing Neural Tassel Plume strands flowing from the Soma's axon hillock
+  const NEURAL_TASSELS = (() => {
+    const strands = [];
+    const count = 26;
+    for (let i = 0; i < count; i++) {
+      const u = i / (count - 1);
+      const azim = (i * 2.399963) + seededUnit(i + 3) * 0.35; // Golden-angle spiral bundle
+      const coneSpread = 0.12 + Math.pow(seededUnit(i + 11), 0.85) * 0.88;
+      const length3d = 145 + Math.pow(1.0 - coneSpread * 0.55, 1.2) * 185 + seededUnit(i + 23) * 45;
+      const tintMix = seededUnit(i + 41); // Blends champagne gold -> bioluminescent cyan -> lavender mist
+      const hasFork = i % 3 === 0;
+      strands.push({
+        idx: i,
+        azim,
+        coneSpread,
+        length3d,
+        phase: seededUnit(i + 59) * Math.PI * 2,
+        freq: 1.35 + seededUnit(i + 71) * 0.95,
+        swayAmp: 10 + coneSpread * 24,
+        widthBase: (1.85 - coneSpread * 0.95) * (i % 5 === 0 ? 1.3 : 1.0),
+        tintMix,
+        hasFork,
+        pearlOffset: 0.55 + seededUnit(i + 89) * 0.42,
+      });
+    }
+    return strands;
+  })();
+
+  // Precompute 16 radiating short Soma perikaryon dendrites (organic branching crown around core)
+  const SOMA_CROWN_DENDRITES = (() => {
+    const list = [];
+    const n = 16;
+    for (let i = 0; i < n; i++) {
+      // Fibonacci sphere distribution around the neural soma
+      const y = 1 - (i / (n - 1)) * 2;
+      const r = Math.sqrt(Math.max(0, 1 - y * y));
+      const theta = i * 2.399963;
+      const dx = Math.cos(theta) * r;
+      const dz = Math.sin(theta) * r;
+      const reach = 38 + seededUnit(i + 101) * 34;
+      list.push({
+        dx,
+        dy: y,
+        dz,
+        reach,
+        phase: seededUnit(i + 131) * Math.PI * 2,
+        forkSpread: 0.28 + seededUnit(i + 151) * 0.22,
+      });
+    }
+    return list;
+  })();
+
+  function project3D(wx, wy, wz, centerX, centerY, fov) {
+    const cy = Math.cos(state.orbYaw);
+    const sy = Math.sin(state.orbYaw);
+    const cp = Math.cos(state.orbPitch);
+    const sp = Math.sin(state.orbPitch);
+
+    // Right-handed turntable: Yaw around Y, then Pitch around X; viewer at +Z looking toward -Z
+    const x1 = wx * cy + wz * sy;
+    const z1 = -wx * sy + wz * cy;
+    const y2 = wy * cp - z1 * sp;
+    const z2 = wy * sp + z1 * cp;
+
+    const depthOffset = fov / Math.max(180, fov - z2 * state.zoom);
+    const scale = depthOffset * state.zoom;
+    const sx = centerX + x1 * scale;
+    const syScreen = centerY - y2 * scale;
+    return { sx, sy: syScreen, cz: z2, scale };
+  }
+
+  function cubicBezier3D(p0, p1, p2, p3, t) {
+    const it = 1 - t;
+    const b0 = it * it * it;
+    const b1 = 3 * it * it * t;
+    const b2 = 3 * it * t * t;
+    const b3 = t * t * t;
+    return [
+      b0 * p0[0] + b1 * p1[0] + b2 * p2[0] + b3 * p3[0],
+      b0 * p0[1] + b1 * p1[1] + b2 * p2[1] + b3 * p3[1],
+      b0 * p0[2] + b1 * p1[2] + b2 * p2[2] + b3 * p3[2],
+    ];
+  }
+
+  function buildSynapticGraphLinks(projects) {
+    if (!projects || projects.length < 2) return [];
+    const byId = {};
+    projects.forEach(p => { byId[p.id] = p; });
+    const links = [];
+    const seen = new Set();
+
+    function addLink(idA, idB, strength, kind) {
+      const a = byId[idA];
+      const b = byId[idB];
+      if (!a || !b || idA === idB) return;
+      const key = idA < idB ? `${idA}::${idB}` : `${idB}::${idA}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      links.push({ a, b, strength, kind });
+    }
+
+    // 1. Optional custom links from projects.json (`links: [[idA, idB, strength]]`)
+    const customLinks = (state.snapshot && Array.isArray(state.snapshot.links)) ? state.snapshot.links : [];
+    customLinks.forEach(entry => {
+      if (Array.isArray(entry) && entry.length >= 2) {
+        addLink(entry[0], entry[1], Number(entry[2]) || 0.8, entry[3] || "custom");
+      }
+    });
+
+    // 2. Dynamic intra-cluster constellation bridges connecting top active items per cluster
+    const byCluster = {};
+    projects.forEach(p => {
+      if (!byCluster[p.cluster_id]) byCluster[p.cluster_id] = [];
+      byCluster[p.cluster_id].push(p);
+    });
+    Object.values(byCluster).forEach(group => {
+      group.sort((a, b) => b.attention_score - a.attention_score);
+      for (let i = 0; i < Math.min(group.length - 1, 3); i++) {
+        addLink(group[i].id, group[i + 1].id, 0.78 - i * 0.12, "cluster");
+      }
+    });
+    return links;
+  }
+
+  function draw3DNeuralStrand(pts3d, centerX, centerY, fov, opts) {
+    const projPts = pts3d.map(pt => project3D(pt[0], pt[1], pt[2], centerX, centerY, fov));
+    if (projPts.length < 2) return projPts;
+
+    const avgCz = projPts.reduce((acc, p) => acc + p.cz, 0) / projPts.length;
+    const hemiFade = avgCz >= 0 ? 1.0 : Math.max(0.24, 1.0 + (avgCz / 420.0) * 0.72);
+    const pStart = projPts[0];
+    const pEnd = projPts[projPts.length - 1];
+
+    ctx.save();
+    if (opts.additive) ctx.globalCompositeOperation = "lighter";
+
+    const grad = ctx.createLinearGradient(pStart.sx, pStart.sy, pEnd.sx, pEnd.sy);
+    opts.stops.forEach(([offset, col]) => grad.addColorStop(offset, col));
+    ctx.strokeStyle = grad;
+    ctx.globalAlpha = (opts.alpha ?? 1.0) * hemiFade;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = Math.max(0.45, (opts.width || 1.2) * ((pStart.scale + pEnd.scale) * 0.5));
+
+    ctx.beginPath();
+    ctx.moveTo(projPts[0].sx, projPts[0].sy);
+    for (let i = 1; i < projPts.length - 1; i++) {
+      const mx = (projPts[i].sx + projPts[i + 1].sx) * 0.5;
+      const my = (projPts[i].sy + projPts[i + 1].sy) * 0.5;
+      ctx.quadraticCurveTo(projPts[i].sx, projPts[i].sy, mx, my);
+    }
+    ctx.lineTo(pEnd.sx, pEnd.sy);
+    ctx.stroke();
+
+    // Optional traveling synaptic action-potential pulse along the 3D strand
+    if (opts.pulseProgress !== undefined && opts.pulseProgress >= 0 && opts.pulseProgress <= 1) {
+      const fIdx = opts.pulseProgress * (projPts.length - 1);
+      const i0 = Math.floor(fIdx);
+      const i1 = Math.min(projPts.length - 1, i0 + 1);
+      const frac = fIdx - i0;
+      const px = projPts[i0].sx + (projPts[i1].sx - projPts[i0].sx) * frac;
+      const py = projPts[i0].sy + (projPts[i1].sy - projPts[i0].sy) * frac;
+      const pSc = projPts[i0].scale;
+      const pr = Math.max(2.2, (opts.pulseRadius || 5.5) * pSc);
+
+      const pGlow = ctx.createRadialGradient(px, py, 0.4, px, py, pr * 2.4);
+      pGlow.addColorStop(0.0, "rgba(255, 253, 244, 0.96)");
+      pGlow.addColorStop(0.35, opts.pulseColor || "rgba(248, 204, 128, 0.72)");
+      pGlow.addColorStop(1.0, "rgba(110, 212, 238, 0.0)");
+      ctx.fillStyle = pGlow;
+      ctx.beginPath();
+      ctx.arc(px, py, pr * 2.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+    return projPts;
+  }
+
+  function drawTrailingNeuralTassels(centerX, centerY, fov, timeSec, frontHemisphere) {
+    // Plume flows along reverse galactic stellar wind vector (graceful diagonal cascading tassel tail)
+    const windDir = [0.30, -0.89, -0.34];
+
+    NEURAL_TASSELS.forEach(st => {
+      // Orthogonal basis around windDir for organic conical tassel dispersion
+      const radX = Math.cos(st.azim) * st.coneSpread;
+      const radZ = Math.sin(st.azim) * st.coneSpread;
+      const segs = 14;
+      const pts = [];
+
+      for (let s = 0; s <= segs; s++) {
+        const u = s / segs;
+        const flare = Math.pow(u, 1.28);
+        const wave1 = Math.sin(u * 4.6 - timeSec * st.freq + st.phase) * st.swayAmp * flare;
+        const wave2 = Math.cos(u * 3.1 - timeSec * (st.freq * 0.78) + st.azim) * (st.swayAmp * 0.65) * flare;
+
+        const wx = windDir[0] * (u * st.length3d) + radX * (12 + flare * 86) + wave1 * 0.65;
+        const wy = windDir[1] * (u * st.length3d) - Math.pow(u, 1.6) * 28 + wave2 * 0.30;
+        const wz = windDir[2] * (u * st.length3d) + radZ * (12 + flare * 86) + wave2 * 0.75;
+        pts.push([wx, wy, wz]);
+      }
+
+      const midProj = project3D(pts[6][0], pts[6][1], pts[6][2], centerX, centerY, fov);
+      const isFront = midProj.cz >= 0;
+      if (isFront !== frontHemisphere) return;
+
+      // Color blend: warm champagne-gold axon hillock -> cyan/lavender gossamer nebula tassel
+      const midColor = st.tintMix < 0.55
+        ? "rgba(110, 214, 244, 0.42)"
+        : (st.tintMix < 0.82 ? "rgba(244, 192, 118, 0.44)" : "rgba(186, 152, 246, 0.38)");
+
+      const pulseT = ((timeSec * (0.22 + st.freq * 0.08) + st.pearlOffset) % 1.6);
+      const projPts = draw3DNeuralStrand(pts, centerX, centerY, fov, {
+        width: st.widthBase,
+        alpha: frontHemisphere ? 0.86 : 0.46,
+        additive: true,
+        stops: [
+          [0.0, "rgba(255, 238, 198, 0.72)"],
+          [0.32, midColor],
+          [0.78, st.tintMix < 0.5 ? "rgba(88, 178, 232, 0.16)" : "rgba(176, 128, 224, 0.14)"],
+          [1.0, "rgba(88, 178, 232, 0.0)"],
+        ],
+        pulseProgress: (st.idx % 4 === 0 && pulseT <= 1.0) ? pulseT : -1,
+        pulseRadius: 3.2,
+        pulseColor: st.tintMix < 0.55 ? "rgba(126, 228, 255, 0.68)" : "rgba(255, 214, 142, 0.68)",
+      });
+
+      // Delicate secondary forked tassel wisp near the lower third
+      if (st.hasFork && projPts.length > 10) {
+        const forkBase = pts[8];
+        const forkTip = [
+          pts[13][0] + Math.cos(st.azim + 1.1) * 26,
+          pts[13][1] - 18,
+          pts[13][2] + Math.sin(st.azim + 1.1) * 26,
+        ];
+        const forkMid = [
+          (forkBase[0] + forkTip[0]) * 0.5 + 8,
+          (forkBase[1] + forkTip[1]) * 0.5,
+          (forkBase[2] + forkTip[2]) * 0.5 - 8,
+        ];
+        draw3DNeuralStrand([forkBase, forkMid, forkTip], centerX, centerY, fov, {
+          width: st.widthBase * 0.58,
+          alpha: frontHemisphere ? 0.55 : 0.28,
+          additive: true,
+          stops: [
+            [0.0, midColor],
+            [1.0, "rgba(110, 214, 244, 0.0)"],
+          ],
+        });
+      }
+
+      // Luminous tassel tip synaptic pearl (soft glowing droplet at strand tip)
+      const tip = projPts[projPts.length - 2];
+      if (tip) {
+        const twinkle = 0.45 + 0.55 * Math.sin(timeSec * 2.4 + st.phase * 2.0);
+        const rTip = Math.max(1.4, 3.6 * tip.scale);
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        ctx.globalAlpha = (frontHemisphere ? 0.68 : 0.30) * twinkle;
+        const tipGlow = ctx.createRadialGradient(tip.sx, tip.sy, 0.2, tip.sx, tip.sy, rTip * 2.2);
+        tipGlow.addColorStop(0.0, "rgba(255, 250, 238, 0.95)");
+        tipGlow.addColorStop(0.45, st.tintMix < 0.55 ? "rgba(116, 222, 252, 0.55)" : "rgba(248, 198, 122, 0.55)");
+        tipGlow.addColorStop(1.0, "rgba(116, 222, 252, 0.0)");
+        ctx.fillStyle = tipGlow;
+        ctx.beginPath();
+        ctx.arc(tip.sx, tip.sy, rTip * 2.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    });
+  }
+
+  function drawPrimaryClusterAxon(cluster, centerX, centerY, fov, timeSec, isHighlighted) {
+    const [r, g, b] = hexToRgb(cluster.color);
+    const tx = cluster.wx || 0;
+    const ty = cluster.wy || 0;
+    const tz = cluster.wz || 0;
+    const dist = Math.hypot(tx, ty, tz) || 1;
+
+    // Perpendicular vector in XZ plane for graceful S-curved neural fascicle
+    const px = -tz / dist;
+    const pz = tx / dist;
+    const sway = Math.sin(timeSec * 1.15 + cluster.orbit_angle_deg * 0.04) * 18;
+    const archY = 26 + Math.cos(timeSec * 0.9 + cluster.orbit_angle_deg * 0.03) * 12;
+
+    const p0 = [0, 0, 0];
+    const p1 = [tx * 0.30 + px * (28 + sway), ty * 0.25 + archY, tz * 0.30 + pz * (28 + sway)];
+    const p2 = [tx * 0.68 - px * (20 - sway * 0.5), ty * 0.72 - archY * 0.45, tz * 0.68 - pz * (20 - sway * 0.5)];
+    const p3 = [tx, ty, tz];
+
+    const segs = 16;
+    const mainPts = [];
+    const companionPts = [];
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs;
+      const base = cubicBezier3D(p0, p1, p2, p3, t);
+      mainPts.push(base);
+
+      // Helical companion neural fibril wrapping softly around main axon
+      const env = Math.sin(t * Math.PI);
+      const helixAng = t * Math.PI * 3.2 - timeSec * 1.6 + cluster.orbit_angle_deg;
+      companionPts.push([
+        base[0] + px * Math.cos(helixAng) * 11 * env,
+        base[1] + Math.sin(helixAng) * 9 * env,
+        base[2] + pz * Math.cos(helixAng) * 11 * env,
+      ]);
+    }
+
+    const speed = 0.26 + ((cluster.avg_attention || 50) / 100) * 0.28;
+    const pulseProg = (timeSec * speed + (cluster.orbit_angle_deg / 360)) % 1.0;
+
+    // Main myelinated cosmic axon
+    draw3DNeuralStrand(mainPts, centerX, centerY, fov, {
+      width: isHighlighted ? 2.6 : 1.65,
+      alpha: isHighlighted ? 0.95 : 0.68,
+      additive: true,
+      stops: [
+        [0.0, "rgba(255, 236, 192, 0.78)"],
+        [0.45, `rgba(${r}, ${g}, ${b}, ${isHighlighted ? 0.68 : 0.40})`],
+        [1.0, `rgba(${r}, ${g}, ${b}, ${isHighlighted ? 0.82 : 0.52})`],
+      ],
+      pulseProgress: pulseProg,
+      pulseRadius: isHighlighted ? 6.2 : 4.4,
+      pulseColor: `rgba(${r}, ${g}, ${b}, 0.85)`,
+    });
+
+    // Gossamer helical companion filament
+    draw3DNeuralStrand(companionPts, centerX, centerY, fov, {
+      width: isHighlighted ? 1.15 : 0.75,
+      alpha: isHighlighted ? 0.65 : 0.34,
+      additive: true,
+      stops: [
+        [0.0, "rgba(255, 224, 168, 0.35)"],
+        [0.6, `rgba(${r}, ${g}, ${b}, 0.28)`],
+        [1.0, `rgba(${r}, ${g}, ${b}, 0.08)`],
+      ],
+    });
+  }
+
+  function drawSynapticBridge(link, starWorldMap, centerX, centerY, fov, timeSec) {
+    const wa = starWorldMap[link.a.id];
+    const wb = starWorldMap[link.b.id];
+    if (!wa || !wb) return;
+
+    const selId = state.selectedProjectId || state.hoveredId;
+    const isLinkedToFocus = selId && (link.a.id === selId || link.b.id === selId);
+    const [ra, ga, ba] = hexToRgb(link.a.cluster_color);
+    const [rb, gb, bb] = hexToRgb(link.b.cluster_color);
+
+    // Subtle inward/upward arc toward cosmic nebula web
+    const mx = (wa[0] + wb[0]) * 0.42;
+    const my = (wa[1] + wb[1]) * 0.5 + 22 * Math.sin(link.strength * 5.0 + timeSec * 0.6);
+    const mz = (wa[2] + wb[2]) * 0.42;
+
+    const pts = [];
+    const segs = 10;
+    for (let i = 0; i <= segs; i++) {
+      const t = i / segs;
+      const it = 1 - t;
+      pts.push([
+        it * it * wa[0] + 2 * it * t * mx + t * t * wb[0],
+        it * it * wa[1] + 2 * it * t * my + t * t * wb[1],
+        it * it * wa[2] + 2 * it * t * mz + t * t * wb[2],
+      ]);
+    }
+
+    const pulse = isLinkedToFocus ? ((timeSec * 0.55 + link.strength) % 1.0) : -1;
+    draw3DNeuralStrand(pts, centerX, centerY, fov, {
+      width: isLinkedToFocus ? 1.55 : 0.72,
+      alpha: isLinkedToFocus ? 0.85 : 0.22 * link.strength,
+      additive: true,
+      stops: [
+        [0.0, `rgba(${ra}, ${ga}, ${ba}, ${isLinkedToFocus ? 0.85 : 0.48})`],
+        [0.5, isLinkedToFocus ? "rgba(255, 240, 204, 0.72)" : "rgba(168, 214, 246, 0.26)"],
+        [1.0, `rgba(${rb}, ${gb}, ${bb}, ${isLinkedToFocus ? 0.85 : 0.48})`],
+      ],
+      pulseProgress: pulse,
+      pulseRadius: 3.8,
+      pulseColor: "rgba(255, 232, 178, 0.85)",
+    });
+  }
+
+  function drawCentralNeuralSoma(centerX, centerY, fov, timeSec) {
+    const coreProj = project3D(0, 0, 0, centerX, centerY, fov);
+    const cx = coreProj.sx;
+    const cy = coreProj.sy;
+    const sc = coreProj.scale;
+
+    // 1. Deep Cosmic Nebula Soma Halo (multi-spectral gold + cyan creation mist)
+    const outerGlow = ctx.createRadialGradient(cx, cy, 3 * sc, cx, cy, 132 * sc);
+    outerGlow.addColorStop(0.0, "rgba(255, 248, 228, 0.95)");
+    outerGlow.addColorStop(0.16, "rgba(246, 198, 118, 0.56)");
+    outerGlow.addColorStop(0.42, "rgba(96, 196, 232, 0.18)");
+    outerGlow.addColorStop(0.72, "rgba(138, 98, 196, 0.07)");
+    outerGlow.addColorStop(1.0, "rgba(20, 40, 70, 0.0)");
+    ctx.fillStyle = outerGlow;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 132 * sc, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 2. Radiating 3D Branching Soma Perikaryon Dendrites (replaces stiff wireframe polyhedron!)
+    SOMA_CROWN_DENDRITES.forEach((d, idx) => {
+      const breathe = 1.0 + 0.12 * Math.sin(timeSec * 1.7 + d.phase);
+      const rMid = d.reach * 0.55 * breathe;
+      const rTip = d.reach * breathe;
+      const bend = Math.sin(timeSec * 1.3 + idx) * 7.5;
+
+      const p0 = [d.dx * 8, d.dy * 8, d.dz * 8];
+      const pMid = [d.dx * rMid + bend * 0.5, d.dy * rMid - bend * 0.3, d.dz * rMid + bend * 0.4];
+      const pTipA = [
+        (d.dx + d.forkSpread * 0.5) * rTip,
+        (d.dy + d.forkSpread * 0.35) * rTip,
+        (d.dz - d.forkSpread * 0.4) * rTip,
+      ];
+      const pTipB = [
+        (d.dx - d.forkSpread * 0.45) * rTip * 0.88,
+        (d.dy - d.forkSpread * 0.3) * rTip * 0.88,
+        (d.dz + d.forkSpread * 0.5) * rTip * 0.88,
+      ];
+
+      draw3DNeuralStrand([p0, pMid, pTipA], centerX, centerY, fov, {
+        width: 1.35,
+        alpha: 0.65,
+        additive: true,
+        stops: [
+          [0.0, "rgba(255, 244, 214, 0.85)"],
+          [0.55, idx % 2 === 0 ? "rgba(246, 198, 120, 0.42)" : "rgba(118, 218, 248, 0.42)"],
+          [1.0, "rgba(118, 218, 248, 0.0)"],
+        ],
+      });
+      draw3DNeuralStrand([pMid, pTipB], centerX, centerY, fov, {
+        width: 0.85,
+        alpha: 0.48,
+        additive: true,
+        stops: [
+          [0.0, "rgba(246, 206, 138, 0.45)"],
+          [1.0, "rgba(168, 142, 242, 0.0)"],
+        ],
+      });
+    });
+
+    // 3. Organic Translucent Breathing Soma Membranes (3 fluid harmonic envelopes, zero sharp corners)
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    const layers = [
+      { baseR: 34, amp1: 0.11, amp2: 0.07, speed: 1.1, colInner: "rgba(112, 216, 248, 0.24)", colEdge: "rgba(112, 216, 248, 0.0)" },
+      { baseR: 25, amp1: 0.09, amp2: 0.06, speed: -1.45, colInner: "rgba(248, 198, 116, 0.42)", colEdge: "rgba(248, 168, 86, 0.02)" },
+      { baseR: 16, amp1: 0.06, amp2: 0.04, speed: 1.9, colInner: "rgba(255, 250, 238, 0.88)", colEdge: "rgba(255, 214, 142, 0.05)" },
+    ];
+
+    layers.forEach((ly, lIdx) => {
+      const rScaled = ly.baseR * sc;
+      const memGrad = ctx.createRadialGradient(cx, cy, rScaled * 0.08, cx, cy, rScaled * 1.25);
+      memGrad.addColorStop(0.0, ly.colInner);
+      memGrad.addColorStop(1.0, ly.colEdge);
+      ctx.fillStyle = memGrad;
+      ctx.strokeStyle = lIdx === 1 ? "rgba(255, 232, 182, 0.34)" : "rgba(148, 228, 255, 0.22)";
+      ctx.lineWidth = Math.max(0.7, (1.1 - lIdx * 0.2) * sc);
+
+      ctx.beginPath();
+      const steps = 48;
+      for (let s = 0; s <= steps; s++) {
+        const a = (s / steps) * Math.PI * 2;
+        const deform = 1.0
+          + ly.amp1 * Math.sin(a * 3 + timeSec * ly.speed + lIdx)
+          + ly.amp2 * Math.cos(a * 5 - timeSec * ly.speed * 1.3);
+        const rr = rScaled * deform;
+        const px = cx + Math.cos(a) * rr;
+        const py = cy + Math.sin(a) * rr * 0.92;
+        if (s === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    });
+
+    // Subtle Anamorphic Starlight Whisper & Nucleolus Sparks inside Soma
+    const flareW = 220 * sc;
+    const anamorphic = ctx.createLinearGradient(cx - flareW, cy, cx + flareW, cy);
+    anamorphic.addColorStop(0.0, "rgba(243, 194, 116, 0)");
+    anamorphic.addColorStop(0.42, "rgba(243, 194, 116, 0.15)");
+    anamorphic.addColorStop(0.5, "rgba(255, 250, 238, 0.62)");
+    anamorphic.addColorStop(0.58, "rgba(126, 218, 252, 0.16)");
+    anamorphic.addColorStop(1.0, "rgba(126, 218, 252, 0)");
+    ctx.fillStyle = anamorphic;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, flareW, 2.4 * sc, -0.12, 0, Math.PI * 2);
+    ctx.fill();
+
+    for (let k = 0; k < 6; k++) {
+      const ka = timeSec * (0.7 + k * 0.15) + k * 1.05;
+      const kr = (4 + (k % 3) * 4.5) * sc;
+      const kx = cx + Math.cos(ka) * kr;
+      const ky = cy + Math.sin(ka * 1.3) * kr * 0.8;
+      ctx.fillStyle = k % 2 === 0 ? "rgba(255, 255, 255, 0.9)" : "rgba(166, 236, 255, 0.85)";
+      ctx.beginPath();
+      ctx.arc(kx, ky, Math.max(1.0, 1.8 * sc), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawBioluminescentJellyfishCluster(c, proj, centerX, centerY, timeSec) {
+    const [r, g, b] = hexToRgb(c.color);
+    const hemiVis = proj.cz >= 0
+      ? 1.0
+      : Math.max(0.28, 1.0 + (proj.cz / 360.0) * 0.72);
+
+    const sc = proj.scale;
+    const pulse = Math.sin(timeSec * 1.65 + c.orbit_angle_deg * 0.05);
+    const bellR = (31 + (c.avg_attention || 50) * 0.16 + pulse * 2.2) * sc;
+
+    const windDx = proj.sx - centerX;
+    const windDy = proj.sy - centerY;
+    const windAngle = Math.atan2(windDy, windDx);
+
+    ctx.save();
+    ctx.globalAlpha = hemiVis;
+
+    // 1. Soft misty synaptic ganglion nebula halo
+    const mist = ctx.createRadialGradient(proj.sx, proj.sy, bellR * 0.08, proj.sx, proj.sy, bellR * 2.45);
+    mist.addColorStop(0.0, `rgba(${r}, ${g}, ${b}, 0.32)`);
+    mist.addColorStop(0.45, `rgba(${r}, ${g}, ${b}, 0.10)`);
+    mist.addColorStop(1.0, `rgba(${r}, ${g}, ${b}, 0.0)`);
+    ctx.fillStyle = mist;
+    ctx.beginPath();
+    ctx.arc(proj.sx, proj.sy, bellR * 2.45, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 2. Orient neural ganglion dome toward Soma, trailing 9 gossamer tassel filaments outward
+    ctx.translate(proj.sx, proj.sy);
+    ctx.rotate(windAngle - Math.PI * 0.5);
+
+    for (let t = -4; t <= 4; t++) {
+      const spread = t * bellR * 0.16;
+      const len = bellR * (1.75 + (4 - Math.abs(t)) * 0.26);
+      const sway = Math.sin(timeSec * 2.05 + t * 0.85 + c.orbit_angle_deg) * bellR * 0.22;
+
+      const grad = ctx.createLinearGradient(spread, 0, spread + sway, len);
+      grad.addColorStop(0.0, `rgba(${r}, ${g}, ${b}, 0.50)`);
+      grad.addColorStop(0.55, `rgba(${r}, ${g}, ${b}, 0.18)`);
+      grad.addColorStop(1.0, `rgba(${r}, ${g}, ${b}, 0.0)`);
+
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = Math.max(0.65, (1.55 - Math.abs(t) * 0.18) * sc);
+      ctx.beginPath();
+      ctx.moveTo(spread * 0.45, bellR * 0.04);
+      ctx.bezierCurveTo(
+        spread * 0.85 + sway * 0.4, len * 0.36,
+        spread * 1.15 - sway * 0.5, len * 0.72,
+        spread + sway, len
+      );
+      ctx.stroke();
+    }
+
+    // Dual-layer silk neural ganglion bell
+    const outerBell = ctx.createRadialGradient(0, -bellR * 0.26, bellR * 0.08, 0, 0, bellR * 1.06);
+    outerBell.addColorStop(0.0, "rgba(255, 250, 240, 0.56)");
+    outerBell.addColorStop(0.38, `rgba(${r}, ${g}, ${b}, 0.34)`);
+    outerBell.addColorStop(0.85, `rgba(${r}, ${g}, ${b}, 0.08)`);
+    outerBell.addColorStop(1.0, `rgba(${r}, ${g}, ${b}, 0.0)`);
+    ctx.fillStyle = outerBell;
+    ctx.beginPath();
+    ctx.moveTo(-bellR, bellR * 0.12);
+    ctx.bezierCurveTo(-bellR * 0.92, -bellR * 0.92, bellR * 0.92, -bellR * 0.92, bellR, bellR * 0.12);
+    ctx.quadraticCurveTo(0, -bellR * (0.05 + pulse * 0.04), -bellR, bellR * 0.12);
+    ctx.fill();
+
+    const innerR = bellR * 0.58;
+    const innerBell = ctx.createRadialGradient(0, -innerR * 0.25, 1, 0, 0, innerR);
+    innerBell.addColorStop(0.0, "rgba(255, 253, 246, 0.82)");
+    innerBell.addColorStop(0.55, `rgba(${r}, ${g}, ${b}, 0.44)`);
+    innerBell.addColorStop(1.0, `rgba(${r}, ${g}, ${b}, 0.02)`);
+    ctx.fillStyle = innerBell;
+    ctx.beginPath();
+    ctx.moveTo(-innerR, innerR * 0.08);
+    ctx.bezierCurveTo(-innerR * 0.85, -innerR * 0.85, innerR * 0.85, -innerR * 0.85, innerR, innerR * 0.08);
+    ctx.quadraticCurveTo(0, -innerR * 0.12, -innerR, innerR * 0.08);
+    ctx.fill();
+
+    ctx.restore();
+
+    ctx.save();
+    ctx.globalAlpha = hemiVis * (proj.cz >= 0 ? 0.92 : 0.52);
+    ctx.font = `600 ${Math.max(10, Math.round(11.5 * sc))}px Inter, "PingFang SC", sans-serif`;
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#f5ede0";
+    ctx.shadowColor = "rgba(0, 0, 0, 0.85)";
+    ctx.shadowBlur = 6;
+    ctx.fillText(c.name, proj.sx, proj.sy - bellR * 0.86 - 6);
+    ctx.restore();
+  }
+
+  function drawProjectStarNode(p, proj, starWorldPos, parentCluster, centerX, centerY, fov, timeSec) {
+    const [r, g, b] = hexToRgb(p.cluster_color);
+    const isSelected = state.selectedProjectId === p.id;
+    const isHovered = state.hoveredId === p.id;
+    const activeFocus = isSelected || isHovered;
+
+    const hemiVis = proj.cz >= 0
+      ? (p.is_active ? 1.0 : 0.58)
+      : Math.max(0.22, (p.is_active ? 0.68 : 0.38) + (proj.cz / 380.0) * 0.35);
+
+    const sc = proj.scale;
+    const baseRadius = (2.8 + (p.attention_score / 100) * 6.4) * sc * (isSelected ? 1.34 : 1.0);
+
+    // 1. Organic 3D S-curved Neural Dendrite from Parent Ganglion Cluster -> Star Synapse
+    if (parentCluster && starWorldPos) {
+      const cw = [parentCluster.wx || 0, parentCluster.wy || 0, parentCluster.wz || 0];
+      const sw = starWorldPos;
+      const dx = sw[0] - cw[0];
+      const dz = sw[2] - cw[2];
+      const sway = Math.sin(timeSec * 1.6 + (p.localAngle || 0) * 2.0) * 9;
+
+      const c1 = [cw[0] + dx * 0.35 - dz * 0.24 + sway * 0.4, cw[1] + (sw[1] - cw[1]) * 0.25 + 10, cw[2] + dz * 0.35 + dx * 0.24];
+      const c2 = [cw[0] + dx * 0.72 + dz * 0.18, cw[1] + (sw[1] - cw[1]) * 0.78 - 7, cw[2] + dz * 0.72 - dx * 0.18];
+      const dendritePts = [];
+      for (let s = 0; s <= 8; s++) {
+        dendritePts.push(cubicBezier3D(cw, c1, c2, sw, s / 8));
+      }
+
+      const pulseProg = activeFocus
+        ? ((timeSec * 0.85) % 1.0)
+        : (p.rank <= 6 ? ((timeSec * 0.32 + p.rank * 0.19) % 1.4) : -1);
+
+      draw3DNeuralStrand(dendritePts, centerX, centerY, fov, {
+        width: activeFocus ? 1.85 : (p.is_active ? 0.95 : 0.55),
+        alpha: activeFocus ? 0.92 : (p.is_active ? 0.38 : 0.16),
+        additive: true,
+        stops: [
+          [0.0, `rgba(${r}, ${g}, ${b}, ${activeFocus ? 0.80 : 0.42})`],
+          [0.7, `rgba(${r}, ${g}, ${b}, ${activeFocus ? 0.65 : 0.26})`],
+          [1.0, "rgba(255, 248, 232, 0.75)"],
+        ],
+        pulseProgress: pulseProg <= 1.0 ? pulseProg : -1,
+        pulseRadius: activeFocus ? 4.2 : 2.8,
+        pulseColor: `rgba(${r}, ${g}, ${b}, 0.85)`,
+      });
+    }
+
+    ctx.save();
+    ctx.globalAlpha = hemiVis;
+
+    // 2. Synaptic Starlight Corona + Short Micro-Dendrite Spines on high-priority/selected nodes
+    if (activeFocus || (p.is_active && p.rank <= 8)) {
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      const spineCount = activeFocus ? 5 : 3;
+      for (let spIdx = 0; spIdx < spineCount; spIdx++) {
+        const ang = (spIdx / spineCount) * Math.PI * 2 + p.rank * 1.1 + timeSec * 0.25;
+        const len = baseRadius * (activeFocus ? 3.2 : 2.1);
+        const spGrad = ctx.createLinearGradient(proj.sx, proj.sy, proj.sx + Math.cos(ang) * len, proj.sy + Math.sin(ang) * len);
+        spGrad.addColorStop(0.0, `rgba(${r}, ${g}, ${b}, 0.52)`);
+        spGrad.addColorStop(1.0, `rgba(${r}, ${g}, ${b}, 0.0)`);
+        ctx.strokeStyle = spGrad;
+        ctx.lineWidth = Math.max(0.6, 0.85 * sc);
+        ctx.beginPath();
+        ctx.moveTo(proj.sx, proj.sy);
+        ctx.quadraticCurveTo(
+          proj.sx + Math.cos(ang + 0.35) * len * 0.55,
+          proj.sy + Math.sin(ang + 0.35) * len * 0.55,
+          proj.sx + Math.cos(ang) * len,
+          proj.sy + Math.sin(ang) * len
+        );
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    const haloR = baseRadius * (isSelected ? 5.0 : 3.4);
+    const halo = ctx.createRadialGradient(proj.sx, proj.sy, baseRadius * 0.18, proj.sx, proj.sy, haloR);
+    halo.addColorStop(0.0, "rgba(255, 252, 245, 0.96)");
+    halo.addColorStop(0.28, `rgba(${r}, ${g}, ${b}, 0.70)`);
+    halo.addColorStop(1.0, `rgba(${r}, ${g}, ${b}, 0.0)`);
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(proj.sx, proj.sy, haloR, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#fffaf0";
+    ctx.beginPath();
+    ctx.arc(proj.sx, proj.sy, Math.max(1.6, baseRadius * 0.52), 0, Math.PI * 2);
+    ctx.fill();
+
+    if (p.has_realtime_state) {
+      const pulseR = baseRadius * (1.9 + 0.5 * Math.sin(timeSec * 3.2));
+      ctx.strokeStyle = "rgba(108, 242, 194, 0.76)";
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.arc(proj.sx, proj.sy, pulseR, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    if (activeFocus) {
+      const lockR = baseRadius * 2.5 + 4;
+      ctx.strokeStyle = isSelected ? "rgba(246, 204, 132, 0.92)" : "rgba(255, 255, 255, 0.55)";
+      ctx.lineWidth = isSelected ? 1.35 : 1.0;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.arc(proj.sx, proj.sy, lockR, timeSec * 0.8, timeSec * 0.8 + Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    const showLabel = activeFocus || (proj.cz > -35 && p.is_active && p.rank <= 12);
+    if (showLabel) {
+      const shortTitle = p.name.split("·")[0].trim();
+      ctx.font = `${isSelected ? "600" : "500"} ${Math.max(9.5, Math.round(10.5 * sc))}px Inter, "PingFang SC", sans-serif`;
+      ctx.textAlign = "left";
+      ctx.fillStyle = isSelected ? "#ffe9be" : "rgba(238, 242, 250, 0.86)";
+      ctx.shadowColor = "rgba(0, 0, 0, 0.9)";
+      ctx.shadowBlur = 5;
+      ctx.fillText(shortTitle, proj.sx + baseRadius + 5, proj.sy + 3.5);
+    }
+
+    ctx.restore();
+
+    state.hitNodes.push({
+      id: p.id,
+      sx: proj.sx,
+      sy: proj.sy,
+      r: Math.max(11, baseRadius * 2.2),
+      cz: proj.cz,
+    });
+  }
+
+  function render3DScene(timeSec) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    if (canvas3d.width !== Math.floor(w * dpr) || canvas3d.height !== Math.floor(h * dpr)) {
+      canvas3d.width = Math.floor(w * dpr);
+      canvas3d.height = Math.floor(h * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    const panelCollapsed = document.getElementById("attn-pull-panel").classList.contains("collapsed");
+    const drawerOpen = document.getElementById("detail-drawer").classList.contains("open");
+    let centerX = w * (panelCollapsed ? 0.50 : 0.56);
+    if (drawerOpen && !panelCollapsed) centerX = w * 0.52;
+    const centerY = h * 0.48;
+    const fov = 760;
+
+    state.coreScreenX = centerX / Math.max(1, w);
+    state.coreScreenY = centerY / Math.max(1, h);
+
+    if (state.targetYaw !== null && state.targetPitch !== null && !state.isDragging) {
+      const dy = state.targetYaw - state.orbYaw;
+      const dp = state.targetPitch - state.orbPitch;
+      state.orbYaw += dy * 0.095;
+      state.orbPitch += dp * 0.095;
+      if (Math.abs(dy) < 0.002 && Math.abs(dp) < 0.002) {
+        state.orbYaw = state.targetYaw;
+        state.orbPitch = state.targetPitch;
+        state.targetYaw = null;
+        state.targetPitch = null;
+      }
+    } else if (!state.isDragging) {
+      state.orbYaw += state.velYaw;
+      state.orbPitch = Math.max(-1.05, Math.min(1.05, state.orbPitch + state.velPitch));
+      state.velYaw *= 0.92;
+      state.velPitch *= 0.92;
+      if (state.autoRotate && Math.abs(state.velYaw) < 0.0005) {
+        state.orbYaw += 0.0016;
+      }
+    }
+    state.zoom += (state.targetZoom - state.zoom) * 0.14;
+
+    const clusterProjMap = {};
+    const clusterById = {};
+    const starWorldMap = {};
+    const renderQueue = [];
+
+    const activeFocusProj = state.projects.find(
+      p => p.id === (state.selectedProjectId || state.hoveredId)
+    );
+    const highlightedClusterId = activeFocusProj ? activeFocusProj.cluster_id : null;
+
+    state.clusters.forEach(c => {
+      clusterById[c.id] = c;
+      const pr = project3D(c.wx || 0, c.wy || 0, c.wz || 0, centerX, centerY, fov);
+      clusterProjMap[c.id] = pr;
+      renderQueue.push({ kind: "axon", cz: pr.cz * 0.5 - 2, data: c });
+      renderQueue.push({ kind: "cluster", cz: pr.cz, data: c, proj: pr });
+    });
+
+    const drift = timeSec * 0.07;
+    state.projects.forEach(p => {
+      const parent = clusterById[p.cluster_id];
+      let wx = p.wx || 0, wy = p.wy || 0, wz = p.wz || 0;
+      if (parent) {
+        const ang = (p.localAngle || 0) + drift;
+        wx = (parent.wx || 0) + Math.cos(ang) * (p.localRadius || 50);
+        wz = (parent.wz || 0) + Math.sin(ang) * (p.localRadius || 50);
+        wy = (parent.wy || 0) + (p.localY || 0);
+      }
+      starWorldMap[p.id] = [wx, wy, wz];
+      const pr = project3D(wx, wy, wz, centerX, centerY, fov);
+      renderQueue.push({
+        kind: "star",
+        cz: pr.cz,
+        data: p,
+        proj: pr,
+        worldPos: [wx, wy, wz],
+        parentCluster: parent,
+      });
+    });
+
+    // Cross-project synaptic nebula web links
+    const synapticLinks = buildSynapticGraphLinks(state.projects);
+    synapticLinks.forEach(lk => {
+      const wa = starWorldMap[lk.a.id];
+      const wb = starWorldMap[lk.b.id];
+      if (!wa || !wb) return;
+      const midProj = project3D((wa[0] + wb[0]) * 0.5, (wa[1] + wb[1]) * 0.5, (wa[2] + wb[2]) * 0.5, centerX, centerY, fov);
+      renderQueue.push({ kind: "synapse", cz: midProj.cz - 8, data: lk });
+    });
+
+    // Central Neural Soma at cz = 0 for true front/back hemisphere occlusion
+    renderQueue.push({ kind: "core", cz: 0 });
+    renderQueue.sort((a, b) => a.cz - b.cz);
+
+    state.hitNodes = [];
+
+    // 1. Back-hemisphere trailing neural tassel plume (behind Soma)
+    drawTrailingNeuralTassels(centerX, centerY, fov, timeSec, false);
+
+    // 2. Depth-sorted axons, cross-synapses, ganglion clusters, Neural Soma, and project stars
+    for (const item of renderQueue) {
+      if (item.kind === "core") {
+        drawCentralNeuralSoma(centerX, centerY, fov, timeSec);
+      } else if (item.kind === "axon") {
+        drawPrimaryClusterAxon(item.data, centerX, centerY, fov, timeSec, item.data.id === highlightedClusterId);
+      } else if (item.kind === "synapse") {
+        drawSynapticBridge(item.data, starWorldMap, centerX, centerY, fov, timeSec);
+      } else if (item.kind === "cluster") {
+        drawBioluminescentJellyfishCluster(item.data, item.proj, centerX, centerY, timeSec);
+      } else if (item.kind === "star") {
+        drawProjectStarNode(item.data, item.proj, item.worldPos, item.parentCluster, centerX, centerY, fov, timeSec);
+      }
+    }
+
+    // 3. Front-hemisphere trailing neural tassel plume (draping organically in front)
+    drawTrailingNeuralTassels(centerX, centerY, fov, timeSec, true);
+  }
+
+  /* =========================================================================
+   * Pointer, Wheel & UI Event Wiring
+   * ========================================================================= */
+  function bindInteractions() {
+    // Isolate all UI panels & sliders from canvas3d / host drag listeners
+    ["attn-pull-panel", "top-telemetry-bar", "detail-drawer"].forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      ["pointerdown", "mousedown", "touchstart"].forEach(ev => {
+        el.addEventListener(ev, e => e.stopPropagation());
+      });
+    });
+
+    canvas3d.addEventListener("pointerdown", e => {
+      state.isDragging = true;
+      state.dragMoved = false;
+      state.targetYaw = null;
+      state.targetPitch = null;
+      state.lastMouseX = e.clientX;
+      state.lastMouseY = e.clientY;
+      canvas3d.setPointerCapture(e.pointerId);
+    });
+
+    canvas3d.addEventListener("pointermove", e => {
+      if (state.isDragging) {
+        const dx = e.clientX - state.lastMouseX;
+        const dy = e.clientY - state.lastMouseY;
+        if (Math.hypot(dx, dy) > 3) state.dragMoved = true;
+        state.orbYaw -= dx * 0.0058;
+        state.orbPitch = Math.max(-1.05, Math.min(1.05, state.orbPitch + dy * 0.0048));
+        state.velYaw = -dx * 0.0022;
+        state.velPitch = dy * 0.0018;
+        state.lastMouseX = e.clientX;
+        state.lastMouseY = e.clientY;
+        return;
+      }
+
+      // Hover hit-testing (check front-most drawn stars first)
+      let hit = null;
+      for (let i = state.hitNodes.length - 1; i >= 0; i--) {
+        const n = state.hitNodes[i];
+        if (Math.hypot(e.clientX - n.sx, e.clientY - n.sy) <= n.r) {
+          hit = n.id;
+          break;
+        }
+      }
+      state.hoveredId = hit;
+      canvas3d.style.cursor = hit ? "pointer" : "grab";
+    });
+
+    canvas3d.addEventListener("pointerup", e => {
+      const wasClick = !state.dragMoved;
+      state.isDragging = false;
+      if (wasClick) {
+        for (let i = state.hitNodes.length - 1; i >= 0; i--) {
+          const n = state.hitNodes[i];
+          if (Math.hypot(e.clientX - n.sx, e.clientY - n.sy) <= n.r) {
+            focusProject(n.id, true);
+            return;
+          }
+        }
+      }
+    });
+
+    canvas3d.addEventListener("wheel", e => {
+      e.preventDefault();
+      const factor = e.deltaY > 0 ? 0.91 : 1.09;
+      state.targetZoom = Math.max(0.55, Math.min(2.25, state.targetZoom * factor));
+    }, { passive: false });
+
+    // Collapsible Pull-Down Drawer
+    document.getElementById("btn-toggle-drawer").addEventListener("click", () => {
+      document.getElementById("attn-pull-panel").classList.toggle("collapsed");
+    });
+
+    // Pool mode tabs
+    document.querySelectorAll("#pool-tabs .seg-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.poolMode = btn.dataset.pool;
+        document.querySelectorAll("#pool-tabs .seg-btn").forEach(b => b.classList.toggle("active", b === btn));
+        recomputeScoresAndLayout();
+      });
+    });
+
+    // Time slice tabs (2H / 4H / 6H)
+    document.querySelectorAll("#slice-tabs .seg-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.timeSlice = btn.dataset.slice;
+        document.querySelectorAll("#slice-tabs .seg-btn").forEach(b => b.classList.toggle("active", b === btn));
+        renderQueueList();
+        if (state.selectedProjectId) {
+          const sel = state.projects.find(p => p.id === state.selectedProjectId);
+          if (sel) populateDetailDrawer(sel, false);
+        }
+      });
+    });
+
+    // 3-Axis Gravity Sliders
+    ["blocker", "schedule", "size"].forEach(axis => {
+      document.getElementById(`sl-${axis}`).addEventListener("input", e => {
+        state.weights[axis] = Number(e.target.value);
+        recomputeScoresAndLayout();
+      });
+    });
+
+    document.getElementById("btn-reset-weights").addEventListener("click", () => {
+      state.weights = { blocker: 45, schedule: 30, size: 25 };
+      document.getElementById("sl-blocker").value = "45";
+      document.getElementById("sl-schedule").value = "30";
+      document.getElementById("sl-size").value = "25";
+      recomputeScoresAndLayout();
+    });
+
+    // Top-right controls
+    const btnAuto = document.getElementById("btn-autorotate");
+    btnAuto.addEventListener("click", () => {
+      state.autoRotate = !state.autoRotate;
+      btnAuto.classList.toggle("active", state.autoRotate);
+    });
+
+    document.getElementById("btn-reset-view").addEventListener("click", () => {
+      state.targetYaw = -0.32;
+      state.targetPitch = 0.40;
+      state.targetZoom = 1.0;
+      state.velYaw = 0;
+      state.velPitch = 0;
+    });
+
+    async function requestHostResize(w, h) {
+      const tw = Math.max(360, Math.round(w));
+      const th = Math.max(320, Math.round(h));
+      let done = false;
+      if (window.pywebview && window.pywebview.api && typeof window.pywebview.api.resize_window === "function") {
+        try {
+          await window.pywebview.api.resize_window(tw, th);
+          done = true;
+        } catch (err) {
+          console.debug("pywebview resize_window skipped:", err);
+        }
+      }
+      if (!done && window.location.protocol.startsWith("http")) {
+        try {
+          const resp = await fetch(`/api/resize?w=${tw}&h=${th}`);
+          if (resp.ok) {
+            const j = await resp.json();
+            done = Boolean(j && j.ok);
+          }
+        } catch (err) {
+          console.debug("/api/resize skipped:", err);
+        }
+      }
+      if (!done) {
+        try {
+          window.resizeTo(tw, th);
+        } catch (err) {
+          console.debug("resizeTo skipped:", err);
+        }
+      }
+    }
+
+    async function startHostTrack(mode) {
+      let started = false;
+      if (window.pywebview && window.pywebview.api && typeof window.pywebview.api.start_track === "function") {
+        try {
+          const r = await window.pywebview.api.start_track(mode);
+          started = Boolean(r && r.ok);
+        } catch (err) {
+          console.debug("pywebview start_track skipped:", err);
+        }
+      }
+      if (!started && window.location.protocol.startsWith("http")) {
+        try {
+          await fetch(`/api/track?mode=${encodeURIComponent(mode)}`);
+        } catch (err) {
+          console.debug("/api/track skipped:", err);
+        }
+      }
+    }
+
+    const winPresets = [
+      { label: "标准", w: 1100, h: 680, collapse: false },
+      { label: "挂件", w: 760, h: 520, collapse: true },
+      { label: "迷你", w: 460, h: 420, collapse: true },
+      { label: "大屏", w: 1440, h: 840, collapse: false },
+    ];
+    let winPresetIdx = 0;
+    const btnWinSize = document.getElementById("btn-win-size");
+    btnWinSize.addEventListener("click", async () => {
+      winPresetIdx = (winPresetIdx + 1) % winPresets.length;
+      const preset = winPresets[winPresetIdx];
+      btnWinSize.textContent = `尺寸:${preset.label}`;
+      if (preset.collapse) {
+        document.getElementById("attn-pull-panel").classList.add("collapsed");
+      } else {
+        document.getElementById("attn-pull-panel").classList.remove("collapsed");
+      }
+      await requestHostResize(preset.w, preset.h);
+      showToast(`已切换 ${preset.label} (${preset.w}×${preset.h})`);
+    });
+
+    // Bind bottom-right `◢` grip + left/right/bottom window edges to native Win32 100Hz resize tracker
+    document.querySelectorAll("[data-resize-mode]").forEach(el => {
+      el.addEventListener("pointerdown", e => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        e.stopPropagation();
+        startHostTrack(el.dataset.resizeMode || "se");
+      });
+    });
+
+    // Bind `⠿ 移窗`, top 14px window edge, and top telemetry bar background to native Win32 100Hz drag tracker
+    ["btn-drag-win", "top-win-drag-bar"].forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener("pointerdown", e => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        e.stopPropagation();
+        startHostTrack("drag");
+      });
+    });
+    document.getElementById("top-telemetry-bar").addEventListener("pointerdown", e => {
+      if (e.button !== 0 || e.target.closest("button")) return;
+      e.preventDefault();
+      e.stopPropagation();
+      startHostTrack("drag");
+    });
+
+    const btnTrans = document.getElementById("btn-transparent");
+    const applyTransparentUI = () => {
+      document.body.classList.toggle("transparent-mode", state.transparentMode);
+      document.documentElement.classList.toggle("transparent-mode", state.transparentMode);
+      btnTrans.classList.toggle("active", state.transparentMode);
+    };
+    applyTransparentUI();
+    btnTrans.addEventListener("click", () => {
+      state.transparentMode = !state.transparentMode;
+      applyTransparentUI();
+      showToast(state.transparentMode ? "已开启桌面半透明镂空模式" : "已恢复深空史诗星云背景");
+    });
+
+    // Add / Export / Import / Reload controls
+    document.getElementById("btn-add-project").addEventListener("click", () => openProjectModal(null));
+    document.getElementById("btn-export-json").addEventListener("click", exportProjectsJson);
+    const fileInput = document.getElementById("file-import-json");
+    document.getElementById("btn-import-json").addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", async e => {
+      const f = e.target.files && e.target.files[0];
+      if (f) await importProjectsJson(f);
+      fileInput.value = "";
+    });
+
+    document.getElementById("btn-refresh-now").addEventListener("click", async () => {
+      if (!window.location.protocol.startsWith("http")) {
+        showToast("当前为独立网页模式（数据保存在浏览器缓存，支持右上角导出/导入 JSON）");
+        return;
+      }
+      try {
+        const resp = await fetch("/api/refresh", { method: "POST" });
+        if (resp.ok) {
+          const snap = await resp.json();
+          state.serverOnline = true;
+          ingestSnapshot(snap);
+          showToast("已重新加载本地 projects.json");
+        } else {
+          showToast("重载失败: HTTP " + resp.status);
+        }
+      } catch (err) {
+        showToast("未检测到本地 server.py (:8765)，当前使用浏览器本地缓存");
+      }
+    });
+
+    // Modal controls
+    document.getElementById("btn-close-modal").addEventListener("click", closeProjectModal);
+    document.getElementById("btn-cancel-modal").addEventListener("click", closeProjectModal);
+    document.getElementById("btn-submit-project").addEventListener("click", submitProjectModal);
+    document.getElementById("project-modal-backdrop").addEventListener("click", e => {
+      if (e.target.id === "project-modal-backdrop") closeProjectModal();
+    });
+
+    // Detail drawer controls
+    document.getElementById("btn-close-detail").addEventListener("click", () => {
+      document.getElementById("detail-drawer").classList.remove("open");
+    });
+
+    document.querySelectorAll("#d-tier-picker .tier-opt").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.editTier = btn.dataset.tier;
+        syncTierButtons();
+      });
+    });
+
+    document.getElementById("d-sl-blocker-ovr").addEventListener("input", e => {
+      const v = Number(e.target.value);
+      state.editBlockerOvr = v;
+      document.getElementById("d-val-blocker-ovr").textContent = String(v);
+    });
+
+    document.getElementById("btn-save-override").addEventListener("click", () => persistOverride());
+    document.getElementById("btn-edit-project").addEventListener("click", () => {
+      const sel = state.projects.find(p => p.id === state.selectedProjectId);
+      if (sel) openProjectModal(sel);
+    });
+    document.getElementById("btn-delete-project").addEventListener("click", () => deleteCurrentProject());
+  }
+
+  async function bootstrap() {
+    bindInteractions();
+    const glRenderer = initNebulaWebGL();
+
+    let loadedFromServer = false;
+    if (window.location.protocol.startsWith("http")) {
+      try {
+        const resp = await fetch("/api/snapshot");
+        if (resp.ok) {
+          state.serverOnline = true;
+          ingestSnapshot(await resp.json());
+          loadedFromServer = true;
+        }
+      } catch (err) {
+        console.info("Local server not detected, using embedded/browser storage:", err);
+      }
+    }
+
+    if (!loadedFromServer) {
+      const savedLocal = loadLocalBrowserData();
+      if (savedLocal) {
+        ingestSnapshot(savedLocal);
+      } else if (window.__ATTN_SNAPSHOT__ && window.__ATTN_SNAPSHOT__.projects) {
+        ingestSnapshot(window.__ATTN_SNAPSHOT__);
+      }
+    }
+
+    const t0 = performance.now();
+    function frame(now) {
+      const sec = (now - t0) * 0.001;
+      if (glRenderer) glRenderer.render(sec);
+      render3DScene(sec);
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  bootstrap();
+})();
+</script>
+</body>
+</html>
