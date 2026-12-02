@@ -14,7 +14,7 @@ if %ERRORLEVEL% EQU 0 (
     start "" pythonw "%~dp0server.py" --port 8765 --log-file "%~dp0server.log"
     REM Wait up to 8s for 127.0.0.1:8765/healthz to be ready before opening overlay
     powershell -NoProfile -Command "$end = (Get-Date).AddSeconds(8); while ((Get-Date) -lt $end) { try { $r = Invoke-WebRequest -Uri 'http://127.0.0.1:8765/healthz' -TimeoutSec 1 -UseBasicParsing; if ($r.StatusCode -eq 200) { exit 0 } } catch {}; Start-Sleep -Milliseconds 350 }; exit 0" >nul 2>nul
-    start "" pythonw "%~dp0desktop_overlay_win.pyw" --width 1100 --height 680
+    start "" pythonw "%~dp0desktop_overlay_win.pyw" --width 1100 --height 680 --stop-server-on-exit
     exit /b 0
 )
 

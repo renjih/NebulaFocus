@@ -150,11 +150,25 @@ public class Win32HudInit {
     }
 }
 "@
-$hwnd = [Win32HudInit]::FindHudWindow()
+# Wait up to 15s for the Edge --app window to appear (first launch can be slow)
+$hwnd = [IntPtr]::Zero
+$waitUntil = (Get-Date).AddSeconds(15)
+while ($hwnd -eq [IntPtr]::Zero -and (Get-Date) -lt $waitUntil) {
+    $hwnd = [Win32HudInit]::FindHudWindow()
+    if ($hwnd -eq [IntPtr]::Zero) { Start-Sleep -Milliseconds 300 }
+}
 if ($hwnd -ne [IntPtr]::Zero) {
     if ([Win32HudInit]::IsZoomed($hwnd)) { [Win32HudInit]::ShowWindow($hwnd, 9) | Out-Null }
     $ex = [Win32HudInit]::GetWindowLong($hwnd, -20)
     [Win32HudInit]::SetWindowLong($hwnd, -20, ($ex -bor 0x80000)) | Out-Null
     [Win32HudInit]::SetLayeredWindowAttributes($hwnd, 0, 234, 2) | Out-Null
     [Win32HudInit]::SetWindowPos($hwnd, [IntPtr]::Zero, 120, 80, 1100, 680, 0x0014) | Out-Null
+}
+
+# Once the HUD window is closed, stop the fallback server so nothing keeps running in the background.
+if ($hwnd -ne [IntPtr]::Zero) {
+    while ([Win32HudInit]::FindHudWindow() -ne [IntPtr]::Zero) { Start-Sleep -Seconds 2 }
+    Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -like "*nebula_hud_srv.ps1*" } | ForEach-Object {
+        Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
+    }
 }

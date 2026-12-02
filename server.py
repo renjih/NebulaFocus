@@ -289,9 +289,6 @@ def make_handler_class(store: LocalStateStore) -> type[BaseHTTPRequestHandler]:
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(raw)))
             self.send_header("Cache-Control", "no-store")
-            self.send_header("Access-Control-Allow-Origin", "*")
-            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-            self.send_header("Access-Control-Allow-Headers", "Content-Type")
             self.end_headers()
             self.wfile.write(raw)
 
@@ -314,14 +311,42 @@ def make_handler_class(store: LocalStateStore) -> type[BaseHTTPRequestHandler]:
                 raise ValueError("JSON body must be an object")
             return parsed
 
+        def _allowed_hosts(self) -> set[str]:
+            port = self.server.server_address[1]
+            return {f"127.0.0.1:{port}", f"localhost:{port}", f"[::1]:{port}"}
+
+        def _request_allowed(self, write: bool) -> bool:
+            """Only this machine's own UI may use the API.
+
+            - Host must be the loopback address (blocks DNS-rebinding attacks).
+            - Writes must not come from another website (blocks cross-site requests
+              that could wipe or replace your tasks). Local tools that send no
+              Origin header (e.g. the desktop overlay) are allowed.
+            """
+            if (self.headers.get("Host") or "").lower() not in self._allowed_hosts():
+                return False
+            if write:
+                origin = (self.headers.get("Origin") or "").lower()
+                if origin and origin not in {f"http://{h}" for h in self._allowed_hosts()}:
+                    return False
+                fetch_site = (self.headers.get("Sec-Fetch-Site") or "").lower()
+                if fetch_site and fetch_site not in ("same-origin", "none"):
+                    return False
+            return True
+
+        def _reject(self) -> None:
+            self._send_json({"error": "Forbidden: NebulaFocus only accepts requests from its own local UI"}, status=HTTPStatus.FORBIDDEN)
+
         def do_OPTIONS(self) -> None:  # noqa: N802
-            self.send_response(HTTPStatus.NO_CONTENT)
-            self.send_header("Access-Control-Allow-Origin", "*")
-            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-            self.send_header("Access-Control-Allow-Headers", "Content-Type")
+            # Same-origin UI never needs CORS preflight; grant nothing to other sites.
+            self.send_response(HTTPStatus.FORBIDDEN)
+            self.send_header("Content-Length", "0")
             self.end_headers()
 
         def do_GET(self) -> None:  # noqa: N802
+            if not self._request_allowed(write=False):
+                self._reject()
+                return
             parsed = urlparse(self.path)
             route = parsed.path
 
@@ -381,8 +406,17 @@ def make_handler_class(store: LocalStateStore) -> type[BaseHTTPRequestHandler]:
             self._send_json({"error": f"Not found: {route}"}, status=HTTPStatus.NOT_FOUND)
 
         def do_POST(self) -> None:  # noqa: N802
+            if not self._request_allowed(write=True):
+                self._reject()
+                return
             parsed = urlparse(self.path)
             route = parsed.path
+
+            if route == "/api/shutdown":
+                # Used by the desktop overlay so Ctrl+Alt+Q also stops this background server.
+                self._send_json({"ok": True})
+                threading.Thread(target=self.server.shutdown, name="nebula-shutdown", daemon=True).start()
+                return
 
             if route == "/api/refresh":
                 self._send_json(store.reload_now())
@@ -452,6 +486,7 @@ def main(argv: list[str] | None = None) -> int:
         LOG.info("Shutting down server...")
     finally:
         server.server_close()
+    LOG.info("NebulaFocus server stopped.")
     return 0
 
 

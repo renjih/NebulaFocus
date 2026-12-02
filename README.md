@@ -56,10 +56,17 @@ pythonw desktop_overlay_win.pyw --width 1100 --height 680
 | `Ctrl + Alt + O` | 切换**窗口置顶** / **贴附桌面底层** |
 | `Ctrl + Alt + ↑` | 提高窗口不透明度（+10%） |
 | `Ctrl + Alt + ↓` | 降低窗口不透明度（-10%，最低 35%） |
-| `Ctrl + Alt + Q` | 退出悬浮窗 |
+| `Ctrl + Alt + Q` | 退出悬浮窗（同时关掉后台本地服务） |
 
 > 若主快捷键被其他软件占用，程序会自动尝试注册 `Ctrl + Shift + Alt + 对应键`。  
+> 没装 Python 时的备用模式（Edge 无边框窗口）没有这些快捷键，直接关窗口即可，后台服务会随之自动停止。  
 > 拖动顶部边缘或点击右上角 `⠿ 移窗` 可自由移动窗口；拖动右下角 `◢` 或边缘可自由缩放。
+
+---
+
+## 安全说明
+
+本地服务只监听 `127.0.0.1`，并且只接受 NebulaFocus 自己界面发来的请求：其他网站发起的跨站请求、DNS 重绑定请求都会被拒绝（403），不能读取、清空或替换你的任务数据。
 
 ---
 
@@ -137,9 +144,10 @@ NebulaFocus/
 **NebulaFocus** turns your projects and to-dos into a 3D star-cluster you can drag and rotate on your desktop. Items that are more blocked, more urgent or bigger get pulled closer to the core, and the side panel splits a 2H / 4H / 6H focus budget into suggested minutes per task.
 
 - 100% local: no cloud, no account, no API key. Data lives in a local `projects.json` (auto-created with sample data on first run, git-ignored).
-- **Windows desktop overlay**: double-click `start_nebula.bat` (Python 3.10+ optional — falls back to an Edge `--app` window). Hotkeys: `Ctrl+Alt+T` click-through, `Ctrl+Alt+O` on-top / desktop layer, `Ctrl+Alt+↑/↓` opacity, `Ctrl+Alt+Q` quit.
+- **Windows desktop overlay**: double-click `start_nebula.bat` (Python 3.10+ optional — falls back to an Edge `--app` window). Hotkeys: `Ctrl+Alt+T` click-through, `Ctrl+Alt+O` on-top / desktop layer, `Ctrl+Alt+↑/↓` opacity, `Ctrl+Alt+Q` quit (also stops the background server).
 - **Any OS, any browser**: `python server.py --port 8765` then open `http://127.0.0.1:8765/`, or just double-click `nebula_focus.html` (stores edits in `localStorage`, with JSON import/export).
 - Your data never touches tracked files: `projects.json` and the runtime `nebula_focus.local.html` are git-ignored; the shipped `nebula_focus.html` is sample data only.
+- The local server only answers its own UI on `127.0.0.1`: cross-site and DNS-rebinding requests are rejected, so other websites can't read or wipe your tasks.
 - Tests: `python -m unittest discover -v`
 
 UI text is currently Chinese. MIT licensed — PRs welcome.

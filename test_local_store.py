@@ -122,6 +122,63 @@ class TestNebulaFocusLocalStore(unittest.TestCase):
         proc = subprocess.run(["node", "--check", str(js_file)], capture_output=True, text=True, encoding="utf-8", errors="replace")
         self.assertEqual(proc.returncode, 0, msg=f"JS syntax error:\n{proc.stderr}")
 
+    def _start_server(self):
+        store = server.LocalStateStore(
+            projects_path=self.data_path,
+            template_path=OSS_DIR / "ui_template.html",
+            hud_html_path=Path(self.tmpdir.name) / "nebula_focus.local.html",
+        )
+        store.reload_now()
+        httpd = server.ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler_class(store))
+        t = threading.Thread(target=httpd.serve_forever, daemon=True)
+        t.start()
+        return httpd, t
+
+    def _post(self, url: str, body: bytes, headers: dict[str, str]) -> int:
+        from urllib.error import HTTPError
+        try:
+            with urlopen(Request(url, data=body, headers=headers, method="POST"), timeout=3) as resp:
+                return resp.status
+        except HTTPError as exc:
+            return exc.code
+
+    def test_other_websites_cannot_touch_your_data(self) -> None:
+        """A page on another site must not be able to wipe, replace or read your tasks."""
+        from urllib.error import HTTPError
+        httpd, _ = self._start_server()
+        port = httpd.server_address[1]
+        base = f"http://127.0.0.1:{port}"
+        try:
+            evil = {"Origin": "https://evil.example", "Content-Type": "text/plain"}
+            self.assertEqual(self._post(f"{base}/api/reset", b"{}", evil), 403)
+            self.assertEqual(self._post(f"{base}/api/import", b'{"clusters":[],"projects":[]}', evil), 403)
+            self.assertEqual(self._post(f"{base}/api/project", b"{}", {"Sec-Fetch-Site": "cross-site"}), 403)
+            self.assertEqual(len(json.loads(self.data_path.read_text(encoding="utf-8"))["projects"]), 15)
+            # DNS-rebinding: request reaches loopback but carries a foreign Host header
+            with self.assertRaises(HTTPError) as ctx:
+                urlopen(Request(f"{base}/api/export", headers={"Host": f"attacker.example:{port}"}), timeout=3)
+            self.assertEqual(ctx.exception.code, 403)
+            # No wildcard CORS grant, so other origins cannot read responses
+            with urlopen(f"{base}/api/snapshot", timeout=3) as resp:
+                self.assertIsNone(resp.headers.get("Access-Control-Allow-Origin"))
+            # The app's own UI (same origin) still works
+            own = {"Origin": base, "Content-Type": "application/json", "Sec-Fetch-Site": "same-origin"}
+            self.assertEqual(self._post(f"{base}/api/refresh", b"", own), 200)
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+
+    def test_shutdown_endpoint_stops_server(self) -> None:
+        """Ctrl+Alt+Q in the overlay calls /api/shutdown so no server is left running."""
+        httpd, t = self._start_server()
+        port = httpd.server_address[1]
+        try:
+            self.assertEqual(self._post(f"http://127.0.0.1:{port}/api/shutdown", b"{}", {"Content-Type": "application/json"}), 200)
+            t.join(timeout=5)
+            self.assertFalse(t.is_alive(), "server thread should stop after /api/shutdown")
+        finally:
+            httpd.server_close()
+
     def test_user_data_never_written_to_tracked_files(self) -> None:
         """Runtime writes (your real tasks) must only land in git-ignored files."""
         store = server.LocalStateStore(projects_path=self.data_path)

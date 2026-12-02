@@ -28,7 +28,8 @@ import sys
 import threading
 import time
 from urllib.error import URLError
-from urllib.request import urlopen
+from urllib.parse import urlparse
+from urllib.request import Request, urlopen
 
 BASE_DIR = Path(__file__).resolve().parent
 LOG_PATH = BASE_DIR / "overlay.log"
@@ -418,7 +419,9 @@ class OverlayJsApi:
         return {"ok": True, "mode": mode}
 
 
-def launch_pywebview_overlay(target_url: str, width: int, height: int, click_through: bool) -> int:
+def launch_pywebview_overlay(
+    target_url: str, width: int, height: int, click_through: bool, stop_server_on_exit: bool = False
+) -> int:
     try:
         webview = importlib.import_module("webview")
     except ModuleNotFoundError:
@@ -465,6 +468,10 @@ def launch_pywebview_overlay(target_url: str, width: int, height: int, click_thr
         threading.Thread(target=_setup_win32, name="win32-hotkeys", daemon=True).start()
 
     webview.start(gui="edgechromium" if sys.platform == "win32" else None, debug=False)
+    # Only reached after the overlay window has really closed (Ctrl+Alt+Q or window close).
+    # The Edge `--app` fallback above returns immediately, so it never stops the server.
+    if stop_server_on_exit and target_url.startswith(("http://127.0.0.1:", "http://localhost:")):
+        stop_local_server(target_url)
     return 0
 
 
@@ -477,6 +484,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--click-through", action="store_true", help="Start with mouse click-through enabled")
     parser.add_argument("--edge-fallback", action="store_true", help="Force Edge --app fallback mode")
     parser.add_argument("--dry-run", action="store_true", help="Verify URL resolution and exit cleanly")
+    parser.add_argument(
+        "--stop-server-on-exit",
+        action="store_true",
+        help="When the overlay closes (e.g. Ctrl+Alt+Q), also stop the local server.py it was showing",
+    )
     args = parser.parse_args(argv)
 
     target_url = resolve_target_url(args.url, args.html)
@@ -487,7 +499,24 @@ def main(argv: list[str] | None = None) -> int:
     if args.edge_fallback:
         return launch_edge_app_fallback(target_url, args.width, args.height)
 
-    return launch_pywebview_overlay(target_url, args.width, args.height, args.click_through)
+    return launch_pywebview_overlay(
+        target_url, args.width, args.height, args.click_through, stop_server_on_exit=args.stop_server_on_exit
+    )
+
+
+def stop_local_server(target_url: str) -> bool:
+    """Ask the local server.py behind `target_url` to shut down. Never raises."""
+    parsed = urlparse(target_url)
+    shutdown_url = f"{parsed.scheme}://{parsed.netloc}/api/shutdown"
+    try:
+        req = Request(shutdown_url, data=b"{}", method="POST", headers={"Content-Type": "application/json"})
+        with urlopen(req, timeout=2.0) as resp:
+            ok = resp.status == 200
+        LOG.info("Requested local server shutdown at %s -> %s", shutdown_url, "ok" if ok else resp.status)
+        return ok
+    except (URLError, OSError, ValueError) as exc:
+        LOG.info("Local server already stopped or unreachable (%s)", exc)
+        return False
 
 
 if __name__ == "__main__":
