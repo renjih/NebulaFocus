@@ -65,7 +65,7 @@ pythonw desktop_overlay_win.pyw --width 1100 --height 680
 
 ## 数据结构（`projects.json`）
 
-首次运行会自动生成内置 5 星团 / 15 项示例数据的 `projects.json`（仓库本身不带这个文件，且已写进 `.gitignore`——你自己的真实任务只存在本机，不会被误提交）。你可以直接在界面点击 **`＋ 新建`** / **`编辑`** 管理，也可以用任意编辑器直接修改 `projects.json` 后点右上角 **`重载`**：
+首次运行会自动生成内置 5 星团 / 15 项示例数据的 `projects.json`（仓库本身不带这个文件，且已写进 `.gitignore`——你自己的真实任务只存在本机，不会被误提交）。桌面服务模式还会把你的数据渲染成 `nebula_focus.local.html` 供离线回退使用，同样被忽略；仓库里的 `nebula_focus.html` 永远只是示例。你可以直接在界面点击 **`＋ 新建`** / **`编辑`** 管理，也可以用任意编辑器直接修改 `projects.json` 后点右上角 **`重载`**：
 
 ```json
 {
@@ -139,6 +139,7 @@ NebulaFocus/
 - 100% local: no cloud, no account, no API key. Data lives in a local `projects.json` (auto-created with sample data on first run, git-ignored).
 - **Windows desktop overlay**: double-click `start_nebula.bat` (Python 3.10+ optional — falls back to an Edge `--app` window). Hotkeys: `Ctrl+Alt+T` click-through, `Ctrl+Alt+O` on-top / desktop layer, `Ctrl+Alt+↑/↓` opacity, `Ctrl+Alt+Q` quit.
 - **Any OS, any browser**: `python server.py --port 8765` then open `http://127.0.0.1:8765/`, or just double-click `nebula_focus.html` (stores edits in `localStorage`, with JSON import/export).
+- Your data never touches tracked files: `projects.json` and the runtime `nebula_focus.local.html` are git-ignored; the shipped `nebula_focus.html` is sample data only.
 - Tests: `python -m unittest discover -v`
 
 UI text is currently Chinese. MIT licensed — PRs welcome.

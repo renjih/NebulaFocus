@@ -9,3 +9,4 @@ Thumbs.db
 # Your own task data — auto-generated with sample content on first run; never commit it
 projects.json
 server.log
+*.local.html

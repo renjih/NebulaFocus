@@ -208,7 +208,7 @@ class LocalStateStore:
         self,
         projects_path: Path = local_store.DEFAULT_PROJECTS_PATH,
         template_path: Path = local_store.DEFAULT_TEMPLATE_PATH,
-        hud_html_path: Path = local_store.DEFAULT_HUD_HTML_PATH,
+        hud_html_path: Path = local_store.DEFAULT_LOCAL_HUD_HTML_PATH,
     ) -> None:
         self.projects_path = projects_path
         self.template_path = template_path

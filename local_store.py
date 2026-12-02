@@ -18,7 +18,9 @@ from typing import Any
 BASE_DIR = Path(__file__).resolve().parent
 DEFAULT_PROJECTS_PATH = BASE_DIR / "projects.json"
 DEFAULT_TEMPLATE_PATH = BASE_DIR / "ui_template.html"
-DEFAULT_HUD_HTML_PATH = BASE_DIR / "nebula_focus.html"
+DEFAULT_HUD_HTML_PATH = BASE_DIR / "nebula_focus.html"  # shipped sample build; never overwritten at runtime
+# Runtime build with the user's own data. Git-ignored so personal tasks can never be committed by accident.
+DEFAULT_LOCAL_HUD_HTML_PATH = BASE_DIR / "nebula_focus.local.html"
 
 SNAPSHOT_PLACEHOLDER = "/*__ATTN_SNAPSHOT_PLACEHOLDER__*/null"
 

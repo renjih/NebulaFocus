@@ -33,7 +33,8 @@ from urllib.request import urlopen
 BASE_DIR = Path(__file__).resolve().parent
 LOG_PATH = BASE_DIR / "overlay.log"
 DEFAULT_SERVER_URL = "http://127.0.0.1:8765/?transparent=1"
-DEFAULT_LOCAL_HTML = BASE_DIR / "nebula_focus.html"
+DEFAULT_LOCAL_HTML = BASE_DIR / "nebula_focus.local.html"  # your data (written by server.py, git-ignored)
+SAMPLE_LOCAL_HTML = BASE_DIR / "nebula_focus.html"  # shipped sample build
 
 logging.basicConfig(
     level=logging.INFO,
@@ -91,10 +92,11 @@ def resolve_target_url(preferred_url: str, local_html: Path, wait_sec: float = 8
         time.sleep(0.4)
 
     LOG.warning("Local server.py not reachable after %.1fs (%s); falling back to standalone HTML.", wait_sec, last_exc)
-    if local_html.is_file():
-        uri = local_html.resolve().as_uri()
-        LOG.info("Using local self-contained HUD: %s", uri)
-        return uri
+    for candidate in (local_html, SAMPLE_LOCAL_HTML):
+        if candidate.is_file():
+            uri = candidate.resolve().as_uri()
+            LOG.info("Using local self-contained HUD: %s", uri)
+            return uri
 
     return preferred_url
 

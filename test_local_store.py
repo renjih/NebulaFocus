@@ -122,6 +122,19 @@ class TestNebulaFocusLocalStore(unittest.TestCase):
         proc = subprocess.run(["node", "--check", str(js_file)], capture_output=True, text=True, encoding="utf-8", errors="replace")
         self.assertEqual(proc.returncode, 0, msg=f"JS syntax error:\n{proc.stderr}")
 
+    def test_user_data_never_written_to_tracked_files(self) -> None:
+        """Runtime writes (your real tasks) must only land in git-ignored files."""
+        store = server.LocalStateStore(projects_path=self.data_path)
+        self.assertNotEqual(store.hud_html_path.resolve(), local_store.DEFAULT_HUD_HTML_PATH.resolve())
+        ignore = (OSS_DIR / ".gitignore").read_text(encoding="utf-8").splitlines()
+        for runtime_file in ("projects.json", store.hud_html_path.name, "server.log", "overlay.log"):
+            matched = any(
+                line.strip() == runtime_file
+                or (line.strip().startswith("*") and runtime_file.endswith(line.strip()[1:]))
+                for line in ignore
+            )
+            self.assertTrue(matched, f"{runtime_file} must be listed in .gitignore")
+
     def test_oss_release_hygiene(self) -> None:
         leak_patterns = [
             re.compile(r"/home/[A-Za-z0-9._-]+"),
