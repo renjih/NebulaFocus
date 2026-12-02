@@ -798,6 +798,35 @@
     transform: translateX(-50%) translateY(0);
   }
 
+  /* Shown only in fallback window modes that have no global hotkeys */
+  #mode-banner {
+    position: fixed;
+    right: 16px;
+    bottom: 56px;
+    z-index: 39;
+    display: none;
+    align-items: center;
+    gap: 10px;
+    max-width: min(460px, 60vw);
+    padding: 7px 10px 7px 14px;
+    border-radius: 8px;
+    background: rgba(14, 22, 36, 0.9);
+    border: 1px solid rgba(94, 200, 229, 0.45);
+    color: #d7f3ff;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  #mode-banner.show { display: flex; }
+  #mode-banner button {
+    flex: none;
+    border: none;
+    background: transparent;
+    color: #a6ecff;
+    font-size: 14px;
+    cursor: pointer;
+    padding: 0 4px;
+  }
+
   #win-resize-grip {
     position: fixed;
     right: 4px;
@@ -1165,6 +1194,7 @@
 
   <div id="orbit-hint">拖拽星图 360° 旋转倾角 · 滚轮缩放视距 · 点击左侧队列最短弧度对准前景焦点</div>
   <div id="toast-msg"></div>
+  <div id="mode-banner" role="status"><span id="mode-banner-text"></span><button type="button" id="mode-banner-close" aria-label="关闭提示">×</button></div>
 
 <script>
   window.__ATTN_SNAPSHOT__ = {"schema_version": "1.0.0", "theme": "NEBULA-FOCUS-LOCAL", "generated_at_utc": "2026-11-29T01:44:21Z", "meta": {"total_projects": 15, "active_projects": 13, "archived_projects": 2, "cluster_count": 5, "storage_mode": "local_json"}, "clusters": [{"id": "game", "name": "独立游戏星团", "en_name": "INDIE GAME NEBULA", "color": "#f4b860", "accent": "#ffd996", "orbit_angle_deg": 18.0, "orbit_radius": 255.0, "orbit_y": 24.0, "description": "独立游戏原型、像素美术与关卡打磨"}, {"id": "ai", "name": "AI效率工具", "en_name": "AI WORKFLOW CORE", "color": "#5ec8e5", "accent": "#a6ecff", "orbit_angle_deg": 90.0, "orbit_radius": 242.0, "orbit_y": -20.0, "description": "桌面小组件、本地工作流与轻量工具"}, {"id": "media", "name": "内容与创作", "en_name": "CONTENT & VISUAL LAB", "color": "#a78bfa", "accent": "#ddd0ff", "orbit_angle_deg": 162.0, "orbit_radius": 262.0, "orbit_y": 26.0, "description": "技术美学分享、视觉实验与播客"}, {"id": "life", "name": "成长与生活", "en_name": "CRAFT & FOCUS", "color": "#67e8b5", "accent": "#b7ffe3", "orbit_angle_deg": 234.0, "orbit_radius": 248.0, "orbit_y": -18.0, "description": "阅读卡片、运动计划与日常手感"}, {"id": "ideas", "name": "灵感孵化池", "en_name": "IDEA INCUBATOR", "color": "#e8886f", "accent": "#ffc1ae", "orbit_angle_deg": 306.0, "orbit_radius": 260.0, "orbit_y": 18.0, "description": "随时冒出来的好玩小点子与原型验证"}], "projects": [{"id": "item-01", "name": "像素咖啡馆模拟 · Pixel Cafe", "cluster_id": "game", "cluster_name": "独立游戏星团", "cluster_color": "#f4b860", "is_active": true, "is_archived": false, "stage": "核心联调中", "topic": "昼夜光影与客人点单对话系统联调", "blocker_reason": "2 个动画状态机边界待收口", "tag": "Godot / GDScript", "note": "", "blocker_score": 78.0, "heuristic_blocker_score": 78.0, "schedule_tier": "P0", "recency_heat": 94.0, "schedule_score": 97.9, "size_score": 88.0, "attention_score": 86.5, "updated_at_utc": "2026-11-29T01:21:40Z", "allocated_minutes": {"2H": 14, "4H": 28, "6H": 42}, "share_pct": 11.7, "rank": 1}, {"id": "item-04", "name": "3D星域桌面注意力挂件", "cluster_id": "ai", "cluster_name": "AI效率工具", "cluster_color": "#5ec8e5", "is_active": true, "is_archived": false, "stage": "手感打磨中", "topic": "桌面半透明悬浮窗与星轨引力权重", "blocker_reason": "整理开源发布包与文档", "tag": "Python / WebGL", "note": "", "blocker_score": 72.0, "heuristic_blocker_score": 72.0, "schedule_tier": "P0", "recency_heat": 98.0, "schedule_score": 99.3, "size_score": 84.0, "attention_score": 83.2, "updated_at_utc": "2026-11-29T01:21:40Z", "allocated_minutes": {"2H": 13, "4H": 27, "6H": 40}, "share_pct": 11.2, "rank": 2}, {"id": "item-07", "name": "技术美学视觉合集", "cluster_id": "media", "cluster_name": "内容与创作", "cluster_color": "#a78bfa", "is_active": true, "is_archived": false, "stage": "脚本定稿", "topic": "桌面星云挂件 15 秒实拍展示与配乐", "blocker_reason": "封面构图与首帧吸睛度打磨", "tag": "Markdown", "note": "", "blocker_score": 64.0, "heuristic_blocker_score": 64.0, "schedule_tier": "P0", "recency_heat": 92.0, "schedule_score": 97.2, "size_score": 70.0, "attention_score": 75.5, "updated_at_utc": "2026-11-29T01:21:40Z", "allocated_minutes": {"2H": 12, "4H": 24, "6H": 37}, "share_pct": 10.2, "rank": 3}, {"id": "item-02", "name": "水墨山海解谜 Demo", "cluster_id": "game", "cluster_name": "独立游戏星团", "cluster_color": "#f4b860", "is_active": true, "is_archived": false, "stage": "关卡打磨", "topic": "第三章机关谜题与水墨粒子过渡", "blocker_reason": "试玩版节奏微调", "tag": "Unity / C#", "note": "", "blocker_score": 54.0, "heuristic_blocker_score": 54.0, "schedule_tier": "P1", "recency_heat": 82.0, "schedule_score": 79.4, "size_score": 74.0, "attention_score": 66.6, "updated_at_utc": "2026-11-29T01:21:40Z", "allocated_minutes": {"2H": 11, "4H": 22, "6H": 32}, "share_pct": 9.0, "rank": 4}, {"id": "item-05", "name": "本地离线语音速记盒", "cluster_id": "ai", "cluster_name": "AI效率工具", "cluster_color": "#5ec8e5", "is_active": true, "is_archived": false, "stage": "原型验证", "topic": "热键录音转文字并自动打标签入库", "blocker_reason": "中文标点分段准确率优化", "tag": "Python", "note": "", "blocker_score": 46.0, "heuristic_blocker_score": 46.0, "schedule_tier": "P1", "recency_heat": 78.0, "schedule_score": 78.0, "size_score": 66.0, "attention_score": 60.6, "updated_at_utc": "2026-11-29T01:21:40Z", "allocated_minutes": {"2H": 10, "4H": 20, "6H": 29}, "share_pct": 8.2, "rank": 5}, {"id": "item-13", "name": "极简磨砂番茄钟组件", "cluster_id": "ideas", "cluster_name": "灵感孵化池", "cluster_color": "#e8886f", "is_active": true, "is_archived": false, "stage": "灵感验证", "topic": "极简玻璃拟态倒计时与白噪音", "blocker_reason": "交互动效小样验证中", "tag": "HTML / CSS", "note": "", "blocker_score": 48.0, "heuristic_blocker_score": 48.0, "schedule_tier": "P1", "recency_heat": 76.0, "schedule_score": 77.3, "size_score": 56.0, "attention_score": 58.8, "updated_at_utc": "2026-11-29T01:21:40Z", "allocated_minutes": {"2H": 10, "4H": 19, "6H": 29}, "share_pct": 7.9, "rank": 6}, {"id": "item-08", "name": "独立开发周记播客", "cluster_id": "media", "cluster_name": "内容与创作", "cluster_color": "#a78bfa", "is_active": true, "is_archived": false, "stage": "待剪辑", "topic": "第 12 期：一人做小产品的踩坑复盘", "blocker_reason": "人声降噪与章节时间轴", "tag": "Audio", "note": "", "blocker_score": 38.0, "heuristic_blocker_score": 38.0, "schedule_tier": "P1", "recency_heat": 74.0, "schedule_score": 76.6, "size_score": 58.0, "attention_score": 54.6, "updated_at_utc": "2026-11-29T01:21:40Z", "allocated_minutes": {"2H": 9, "4H": 18, "6H": 27}, "share_pct": 7.4, "rank": 7}, {"id": "item-10", "name": "深度阅读与思维卡片", "cluster_id": "life", "cluster_name": "成长与生活", "cluster_color": "#67e8b5", "is_active": true, "is_archived": false, "stage": "每日习惯", "topic": "拆解《设计心理学》并沉淀卡片", "blocker_reason": "本周剩余 2 章读书笔记", "tag": "Obsidian", "note": "", "blocker_score": 34.0, "heuristic_blocker_score": 34.0, "schedule_tier": "P1", "recency_heat": 80.0, "schedule_score": 78.7, "size_score": 50.0, "attention_score": 51.4, "updated_at_utc": "2026-11-29T01:21:40Z", "allocated_minutes": {"2H": 8, "4H": 17, "6H": 25}, "share_pct": 6.9, "rank": 8}, {"id": "item-09", "name": "WebGL 流体星云着色器", "cluster_id": "media", "cluster_name": "内容与创作", "cluster_color": "#a78bfa", "is_active": true, "is_archived": false, "stage": "视觉实验", "topic": "域扭曲噪声与金色星核丁达尔光束", "blocker_reason": "帧率优化至 60fps 稳态", "tag": "GLSL", "note": "", "blocker_score": 32.0, "heuristic_blocker_score": 32.0, "schedule_tier": "P2", "recency_heat": 68.0, "schedule_score": 57.6, "size_score": 62.0, "attention_score": 47.2, "updated_at_utc": "2026-11-29T01:21:40Z", "allocated_minutes": {"2H": 8, "4H": 15, "6H": 23}, "share_pct": 6.4, "rank": 9}, {"id": "item-03", "name": "赛博猫猫桌面伴侣", "cluster_id": "game", "cluster_name": "独立游戏星团", "cluster_color": "#f4b860", "is_active": true, "is_archived": false, "stage": "周末实验", "topic": "摸头反馈动画与极简像素贴图", "blocker_reason": "无明显阻塞，按兴趣推进", "tag": "TypeScript", "note": "", "blocker_score": 28.0, "heuristic_blocker_score": 28.0, "schedule_tier": "P2", "recency_heat": 66.0, "schedule_score": 56.9, "size_score": 48.0, "attention_score": 41.7, "updated_at_utc": "2026-11-29T01:21:40Z", "allocated_minutes": {"2H": 7, "4H": 14, "6H": 20}, "share_pct": 5.6, "rank": 10}, {"id": "item-06", "name": "自动卡点字幕小助手", "cluster_id": "ai", "cluster_name": "AI效率工具", "cluster_color": "#5ec8e5", "is_active": true, "is_archived": false, "stage": "稳定自用", "topic": "双语字幕样式模板与一键导出", "blocker_reason": "日常自用已跑通", "tag": "Python", "note": "", "blocker_score": 24.0, "heuristic_blocker_score": 24.0, "schedule_tier": "P2", "recency_heat": 62.0, "schedule_score": 55.5, "size_score": 52.0, "attention_score": 40.5, "updated_at_utc": "2026-11-29T01:21:40Z", "allocated_minutes": {"2H": 7, "4H": 13, "6H": 20}, "share_pct": 5.5, "rank": 11}, {"id": "item-11", "name": "半程马拉松耐力计划", "cluster_id": "life", "cluster_name": "成长与生活", "cluster_color": "#67e8b5", "is_active": true, "is_archived": false, "stage": "规律训练", "topic": "本周 10km 节奏跑 + 力量恢复", "blocker_reason": "注意控制心率区间", "tag": "Health", "note": "", "blocker_score": 22.0, "heuristic_blocker_score": 22.0, "schedule_tier": "P2", "recency_heat": 72.0, "schedule_score": 59.0, "size_score": 44.0, "attention_score": 38.6, "updated_at_utc": "2026-11-29T01:21:40Z", "allocated_minutes": {"2H": 6, "4H": 13, "6H": 19}, "share_pct": 5.2, "rank": 12}, {"id": "item-14", "name": "矿物配色自动提取器", "cluster_id": "ideas", "cluster_name": "灵感孵化池", "cluster_color": "#e8886f", "is_active": true, "is_archived": false, "stage": "想法记录", "topic": "从古画中自动抽取 5 色卡与 CSS 变量", "blocker_reason": "待排期试做小样", "tag": "Python", "note": "", "blocker_score": 20.0, "heuristic_blocker_score": 20.0, "schedule_tier": "P2", "recency_heat": 58.0, "schedule_score": 54.1, "size_score": 42.0, "attention_score": 35.7, "updated_at_utc": "2026-11-29T01:21:40Z", "allocated_minutes": {"2H": 6, "4H": 12, "6H": 17}, "share_pct": 4.8, "rank": 13}, {"id": "item-15", "name": "深空暗黑主题变量包", "cluster_id": "ideas", "cluster_name": "灵感孵化池", "cluster_color": "#e8886f", "is_active": false, "is_archived": true, "stage": "已沉淀", "topic": "统一字体、边框微光与毛玻璃规范", "blocker_reason": "已打包归档备用", "tag": "CSS", "note": "", "blocker_score": 12.0, "heuristic_blocker_score": 12.0, "schedule_tier": "P3", "recency_heat": 30.0, "schedule_score": 23.5, "size_score": 36.0, "attention_score": 21.4, "updated_at_utc": "2026-11-29T01:21:40Z", "allocated_minutes": {"2H": 0, "4H": 0, "6H": 0}, "share_pct": 0.0, "rank": 14}, {"id": "item-12", "name": "手冲咖啡风味档案", "cluster_id": "life", "cluster_name": "成长与生活", "cluster_color": "#67e8b5", "is_active": false, "is_archived": true, "stage": "慢速归档", "topic": "耶加雪菲水温与研磨度记录", "blocker_reason": "纯生活兴趣归档", "tag": "Notes", "note": "", "blocker_score": 10.0, "heuristic_blocker_score": 10.0, "schedule_tier": "P3", "recency_heat": 35.0, "schedule_score": 25.2, "size_score": 28.0, "attention_score": 19.1, "updated_at_utc": "2026-11-29T01:21:40Z", "allocated_minutes": {"2H": 0, "4H": 0, "6H": 0}, "share_pct": 0.0, "rank": 15}], "overrides": {}};
@@ -1221,6 +1251,25 @@
     el.classList.add("show");
     clearTimeout(showToast._timer);
     showToast._timer = setTimeout(() => el.classList.remove("show"), 2400);
+  }
+
+  // Lets the Windows overlay (desktop_overlay_win.pyw) show hotkey feedback, e.g. 「鼠标穿透：开」.
+  window.nebulaNotify = (text) => showToast(String(text || ""));
+
+  // Fallback window modes (no pywebview / no Python) have no global hotkeys: say so on screen.
+  const FALLBACK_MODE_NOTES = {
+    "fallback": "备用模式（未安装 Python）：此模式无快捷键，关窗即退出。",
+    "edge-app": "Edge 窗口模式（未安装 pywebview）：此模式无快捷键，关窗即退出界面。",
+  };
+
+  function showModeBanner() {
+    const mode = new URLSearchParams(window.location.search).get("mode");
+    const note = FALLBACK_MODE_NOTES[mode];
+    const box = document.getElementById("mode-banner");
+    if (!note || !box) return;
+    document.getElementById("mode-banner-text").textContent = note;
+    document.getElementById("mode-banner-close").addEventListener("click", () => box.classList.remove("show"));
+    box.classList.add("show");
   }
 
   function loadLocalBrowserData() {
@@ -3164,6 +3213,7 @@
   }
 
   async function bootstrap() {
+    showModeBanner();
     bindInteractions();
     const glRenderer = initNebulaWebGL();
 

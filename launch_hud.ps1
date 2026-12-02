@@ -114,7 +114,7 @@ $edge = @(
 ) | Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $edge) { $edge = "msedge.exe" }
 
-Start-Process $edge -ArgumentList @("--app=http://127.0.0.1:8765/", "--window-size=1100,680") | Out-Null
+Start-Process $edge -ArgumentList @("--app=http://127.0.0.1:8765/?mode=fallback", "--window-size=1100,680") | Out-Null
 Start-Sleep -Milliseconds 1800
 
 Add-Type -TypeDefinition @"

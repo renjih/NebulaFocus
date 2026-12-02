@@ -798,6 +798,35 @@
     transform: translateX(-50%) translateY(0);
   }
 
+  /* Shown only in fallback window modes that have no global hotkeys */
+  #mode-banner {
+    position: fixed;
+    right: 16px;
+    bottom: 56px;
+    z-index: 39;
+    display: none;
+    align-items: center;
+    gap: 10px;
+    max-width: min(460px, 60vw);
+    padding: 7px 10px 7px 14px;
+    border-radius: 8px;
+    background: rgba(14, 22, 36, 0.9);
+    border: 1px solid rgba(94, 200, 229, 0.45);
+    color: #d7f3ff;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  #mode-banner.show { display: flex; }
+  #mode-banner button {
+    flex: none;
+    border: none;
+    background: transparent;
+    color: #a6ecff;
+    font-size: 14px;
+    cursor: pointer;
+    padding: 0 4px;
+  }
+
   #win-resize-grip {
     position: fixed;
     right: 4px;
@@ -1165,6 +1194,7 @@
 
   <div id="orbit-hint">拖拽星图 360° 旋转倾角 · 滚轮缩放视距 · 点击左侧队列最短弧度对准前景焦点</div>
   <div id="toast-msg"></div>
+  <div id="mode-banner" role="status"><span id="mode-banner-text"></span><button type="button" id="mode-banner-close" aria-label="关闭提示">×</button></div>
 
 <script>
   window.__ATTN_SNAPSHOT__ = /*__ATTN_SNAPSHOT_PLACEHOLDER__*/null;
@@ -1221,6 +1251,25 @@
     el.classList.add("show");
     clearTimeout(showToast._timer);
     showToast._timer = setTimeout(() => el.classList.remove("show"), 2400);
+  }
+
+  // Lets the Windows overlay (desktop_overlay_win.pyw) show hotkey feedback, e.g. 「鼠标穿透：开」.
+  window.nebulaNotify = (text) => showToast(String(text || ""));
+
+  // Fallback window modes (no pywebview / no Python) have no global hotkeys: say so on screen.
+  const FALLBACK_MODE_NOTES = {
+    "fallback": "备用模式（未安装 Python）：此模式无快捷键，关窗即退出。",
+    "edge-app": "Edge 窗口模式（未安装 pywebview）：此模式无快捷键，关窗即退出界面。",
+  };
+
+  function showModeBanner() {
+    const mode = new URLSearchParams(window.location.search).get("mode");
+    const note = FALLBACK_MODE_NOTES[mode];
+    const box = document.getElementById("mode-banner");
+    if (!note || !box) return;
+    document.getElementById("mode-banner-text").textContent = note;
+    document.getElementById("mode-banner-close").addEventListener("click", () => box.classList.remove("show"));
+    box.classList.add("show");
   }
 
   function loadLocalBrowserData() {
@@ -3164,6 +3213,7 @@
   }
 
   async function bootstrap() {
+    showModeBanner();
     bindInteractions();
     const glRenderer = initNebulaWebGL();
 

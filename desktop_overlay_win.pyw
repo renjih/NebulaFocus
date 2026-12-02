@@ -16,6 +16,7 @@ Capabilities:
 from __future__ import annotations
 
 import argparse
+import json
 import ctypes
 from ctypes import wintypes
 import importlib
@@ -28,7 +29,7 @@ import sys
 import threading
 import time
 from urllib.error import URLError
-from urllib.parse import urlparse
+from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 from urllib.request import Request, urlopen
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -112,6 +113,14 @@ class Win32WindowController:
         self.always_on_top = True
         self.hwnd: int = 0
         self.on_quit_callback = None
+        self.notify_callback = None  # shows a short on-screen message in the HUD
+
+    def notify(self, text: str) -> None:
+        if callable(self.notify_callback):
+            try:
+                self.notify_callback(text)
+            except Exception as exc:  # never let UI feedback break the hotkey loop
+                LOG.debug("notify failed: %s", exc)
 
     def _user32(self):
         u = ctypes.WinDLL("user32", use_last_error=True)
@@ -185,16 +194,20 @@ class Win32WindowController:
         self.click_through = not self.click_through
         self.apply_styles()
         LOG.info("Click-through toggled -> %s", self.click_through)
+        self.notify("鼠标穿透：开（再按 Ctrl+Alt+T 恢复）" if self.click_through else "鼠标穿透：关")
 
     def toggle_topmost(self) -> None:
         self.always_on_top = not self.always_on_top
         self.apply_styles()
         LOG.info("Always-on-top toggled -> %s (False = pinned to desktop bottom)", self.always_on_top)
+        self.notify("窗口置顶" if self.always_on_top else "已贴到桌面底层")
 
     def adjust_opacity(self, delta: int) -> None:
         self.opacity = max(90, min(255, self.opacity + delta))
         self.apply_styles()
-        LOG.info("Overlay opacity -> %d%%", round((self.opacity / 255.0) * 100))
+        pct = round((self.opacity / 255.0) * 100)
+        LOG.info("Overlay opacity -> %d%%", pct)
+        self.notify(f"不透明度 {pct}%")
 
     def run_hotkey_loop(self) -> None:
         if sys.platform != "win32":
@@ -273,11 +286,20 @@ def find_chromium_browser() -> str | None:
     return None
 
 
+def with_query_param(url: str, key: str, value: str) -> str:
+    parsed = urlparse(url)
+    query = [(k, v) for k, v in parse_qsl(parsed.query, keep_blank_values=True) if k != key]
+    query.append((key, value))
+    return urlunparse(parsed._replace(query=urlencode(query)))
+
+
 def launch_edge_app_fallback(target_url: str, width: int, height: int) -> int:
     browser = find_chromium_browser()
     if not browser:
         LOG.error("Neither `pywebview` nor Edge/Chrome was found. Install `pip install pywebview`.")
         return 2
+    # Tell the page it runs without global hotkeys so it can say so on screen.
+    target_url = with_query_param(target_url, "mode", "edge-app")
     cmd = [
         browser,
         f"--app={target_url}",
@@ -449,6 +471,9 @@ def launch_pywebview_overlay(
         ctrl = Win32WindowController(window_title=title)
         ctrl.click_through = click_through
         ctrl.on_quit_callback = win.destroy
+        ctrl.notify_callback = lambda text: win.evaluate_js(
+            f"window.nebulaNotify && window.nebulaNotify({json.dumps(text, ensure_ascii=False)})"
+        )
         api._ctrl = ctrl
 
         def _setup_win32() -> None:

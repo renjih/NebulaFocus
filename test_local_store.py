@@ -179,6 +179,40 @@ class TestNebulaFocusLocalStore(unittest.TestCase):
         finally:
             httpd.server_close()
 
+    def test_fallback_modes_and_hotkey_feedback_are_wired(self) -> None:
+        """Fallback windows say they have no hotkeys; the overlay can show hotkey feedback."""
+        import importlib.machinery
+        import importlib.util
+
+        for html_name in ("ui_template.html", "nebula_focus.html"):
+            html = (OSS_DIR / html_name).read_text(encoding="utf-8")
+            self.assertIn('id="mode-banner"', html, html_name)
+            self.assertIn("window.nebulaNotify", html, html_name)
+            self.assertIn('"fallback"', html, html_name)
+            self.assertIn('"edge-app"', html, html_name)
+        ps1 = (OSS_DIR / "launch_hud.ps1").read_text(encoding="utf-8-sig")
+        self.assertIn("--app=http://127.0.0.1:8765/?mode=fallback", ps1)
+
+        loader = importlib.machinery.SourceFileLoader("overlay_mod", str(OSS_DIR / "desktop_overlay_win.pyw"))
+        spec = importlib.util.spec_from_loader("overlay_mod", loader)
+        overlay = importlib.util.module_from_spec(spec)
+        loader.exec_module(overlay)
+        self.assertEqual(
+            overlay.with_query_param("http://127.0.0.1:8765/?transparent=1", "mode", "edge-app"),
+            "http://127.0.0.1:8765/?transparent=1&mode=edge-app",
+        )
+        messages: list[str] = []
+        ctrl = overlay.Win32WindowController(window_title="x")
+        ctrl.notify_callback = messages.append
+        ctrl.toggle_click_through()
+        ctrl.toggle_click_through()
+        ctrl.toggle_topmost()
+        ctrl.adjust_opacity(-25)
+        self.assertEqual(messages[0], "鼠标穿透：开（再按 Ctrl+Alt+T 恢复）")
+        self.assertEqual(messages[1], "鼠标穿透：关")
+        self.assertEqual(messages[2], "已贴到桌面底层")
+        self.assertTrue(messages[3].startswith("不透明度 "))
+
     def test_user_data_never_written_to_tracked_files(self) -> None:
         """Runtime writes (your real tasks) must only land in git-ignored files."""
         store = server.LocalStateStore(projects_path=self.data_path)
