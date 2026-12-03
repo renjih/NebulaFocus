@@ -1270,6 +1270,38 @@
     document.getElementById("mode-banner-text").textContent = note;
     document.getElementById("mode-banner-close").addEventListener("click", () => box.classList.remove("show"));
     box.classList.add("show");
+    placeModeBanner();
+    window.addEventListener("resize", placeModeBanner);
+    const panel = document.getElementById("attn-pull-panel");
+    if (panel && typeof ResizeObserver === "function") new ResizeObserver(placeModeBanner).observe(panel);
+  }
+
+  // Keep the banner in the free space to the right of the left panel so it never covers the list.
+  function placeModeBanner() {
+    const box = document.getElementById("mode-banner");
+    if (!box || !box.classList.contains("show")) return;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const gap = 16;
+    let freeLeft = gap;
+    const panel = document.getElementById("attn-pull-panel");
+    if (panel) {
+      const r = panel.getBoundingClientRect();
+      const bannerTop = vh - 56 - box.offsetHeight;
+      const panelInTheWay = r.width > 0 && r.height > 0 && r.bottom > bannerTop;
+      if (panelInTheWay) freeLeft = Math.round(r.right + 12);
+    }
+    const avail = vw - freeLeft - gap;
+    if (avail >= 160) {  // narrow space is fine: the text wraps onto 2–3 lines
+      box.style.left = "auto";
+      box.style.right = gap + "px";
+      box.style.maxWidth = Math.min(460, avail) + "px";
+    } else {
+      // Window too narrow for a side-by-side layout: span the bottom (still dismissible with ×).
+      box.style.left = "12px";
+      box.style.right = "12px";
+      box.style.maxWidth = "none";
+    }
   }
 
   function loadLocalBrowserData() {

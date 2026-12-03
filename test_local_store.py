@@ -213,6 +213,22 @@ class TestNebulaFocusLocalStore(unittest.TestCase):
         self.assertEqual(messages[2], "已贴到桌面底层")
         self.assertTrue(messages[3].startswith("不透明度 "))
 
+    def test_fallback_launcher_only_targets_its_own_window(self) -> None:
+        """launch_hud.ps1 must not restyle a normal Edge tab, and opens off-screen to avoid a black flash."""
+        import re as _re
+
+        ps1 = (OSS_DIR / "launch_hud.ps1").read_text(encoding="utf-8-sig")
+        page_title = _re.search(r"<title>(.*?)</title>", (OSS_DIR / "ui_template.html").read_text(encoding="utf-8")).group(1)
+        # Window matching is exact and uses the page's real title (keep these two in sync).
+        self.assertNotIn('t.Contains("NEBULA', ps1)
+        self.assertIn(f't == "{page_title}"', ps1)
+        self.assertIn(f'HudTitle = "{page_title}"', ps1)
+        # Opens parked off-screen, finds its own window there, fades in only after the page loaded.
+        self.assertIn("--window-position=$parkX,$parkX", ps1)
+        self.assertIn("FindParkedWindow", ps1)
+        self.assertIn("SetLayeredWindowAttributes($hwnd, 0, 0, 2)", ps1)
+        self.assertIn("IsWindow($hwnd)", ps1)
+
     def test_user_data_never_written_to_tracked_files(self) -> None:
         """Runtime writes (your real tasks) must only land in git-ignored files."""
         store = server.LocalStateStore(projects_path=self.data_path)

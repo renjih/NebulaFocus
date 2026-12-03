@@ -44,7 +44,9 @@ public class Win32HudCtl {
             var sb = new StringBuilder(256);
             GetWindowText(hWnd, sb, 256);
             var t = sb.ToString();
-            if (t.Contains("NEBULA-FOCUS Overlay") || t.Contains("NEBULA · FOCUS")) {
+            // Exact match only: an Edge --app window's title is exactly the page title, while a
+            // normal browser window appends " - ... Microsoft Edge", so ordinary tabs never match.
+            if (t == "NEBULA · FOCUS — 3D 银河星域桌面注意力挂件" || t == "NEBULA-FOCUS Overlay") {
                 found = hWnd;
                 return false;
             }
@@ -114,8 +116,10 @@ $edge = @(
 ) | Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $edge) { $edge = "msedge.exe" }
 
-Start-Process $edge -ArgumentList @("--app=http://127.0.0.1:8765/?mode=fallback", "--window-size=1100,680") | Out-Null
-Start-Sleep -Milliseconds 1800
+# Open the window parked off-screen; it is moved into view only after the page has painted,
+# so the user never sees Edge's blank/black start-up frame.
+$parkX = -20000
+Start-Process $edge -ArgumentList @("--app=http://127.0.0.1:8765/?mode=fallback", "--window-size=1100,680", "--window-position=$parkX,$parkX") | Out-Null
 
 Add-Type -TypeDefinition @"
 using System;
@@ -132,15 +136,46 @@ public class Win32HudInit {
     [DllImport("user32.dll")] public static extern int SetWindowLong(IntPtr h, int n, int v);
     [DllImport("user32.dll")] public static extern bool SetLayeredWindowAttributes(IntPtr h, uint k, byte a, uint f);
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+    [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr h);
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
+    [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
+
+    public const string HudTitle = "NEBULA · FOCUS — 3D 银河星域桌面注意力挂件";
+
+    public static string TitleOf(IntPtr hWnd) {
+        var sb = new StringBuilder(256);
+        GetWindowText(hWnd, sb, 256);
+        return sb.ToString();
+    }
 
     public static IntPtr FindHudWindow() {
         IntPtr found = IntPtr.Zero;
         EnumWindows((hWnd, lParam) => {
             if (!IsWindowVisible(hWnd)) return true;
-            var sb = new StringBuilder(256);
-            GetWindowText(hWnd, sb, 256);
-            var t = sb.ToString();
-            if (t.Contains("NEBULA-FOCUS Overlay") || t.Contains("NEBULA · FOCUS")) {
+            var t = TitleOf(hWnd);
+            // Exact match only: an Edge --app window's title is exactly the page title, while a
+            // normal browser window appends " - ... Microsoft Edge", so ordinary tabs never match.
+            if (t == "NEBULA · FOCUS — 3D 银河星域桌面注意力挂件" || t == "NEBULA-FOCUS Overlay") {
+                found = hWnd;
+                return false;
+            }
+            return true;
+        }, IntPtr.Zero);
+        return found;
+    }
+
+    // The window this launcher opened is the only Chromium window parked far off-screen.
+    public static IntPtr FindParkedWindow(int beyond) {
+        IntPtr found = IntPtr.Zero;
+        EnumWindows((hWnd, lParam) => {
+            if (!IsWindowVisible(hWnd)) return true;
+            var cls = new StringBuilder(64);
+            GetClassName(hWnd, cls, 64);
+            if (!cls.ToString().StartsWith("Chrome_WidgetWin")) return true;
+            RECT r;
+            if (GetWindowRect(hWnd, out r) && r.Left <= beyond && r.Top <= beyond) {
                 found = hWnd;
                 return false;
             }
@@ -150,24 +185,34 @@ public class Win32HudInit {
     }
 }
 "@
-# Wait up to 15s for the Edge --app window to appear (first launch can be slow)
+# 1) Find our window: first the one parked off-screen; if Edge ignored the position, the exact-title app window.
 $hwnd = [IntPtr]::Zero
 $waitUntil = (Get-Date).AddSeconds(15)
 while ($hwnd -eq [IntPtr]::Zero -and (Get-Date) -lt $waitUntil) {
-    $hwnd = [Win32HudInit]::FindHudWindow()
-    if ($hwnd -eq [IntPtr]::Zero) { Start-Sleep -Milliseconds 300 }
+    $hwnd = [Win32HudInit]::FindParkedWindow($parkX / 2)
+    if ($hwnd -eq [IntPtr]::Zero) { $hwnd = [Win32HudInit]::FindHudWindow() }
+    if ($hwnd -eq [IntPtr]::Zero) { Start-Sleep -Milliseconds 200 }
 }
 if ($hwnd -ne [IntPtr]::Zero) {
+    # 2) Make it fully transparent, then move it to its final place. It is invisible but on-screen,
+    #    so the browser keeps rendering it (fully off-screen windows may be throttled).
     if ([Win32HudInit]::IsZoomed($hwnd)) { [Win32HudInit]::ShowWindow($hwnd, 9) | Out-Null }
     $ex = [Win32HudInit]::GetWindowLong($hwnd, -20)
     [Win32HudInit]::SetWindowLong($hwnd, -20, ($ex -bor 0x80000)) | Out-Null
-    [Win32HudInit]::SetLayeredWindowAttributes($hwnd, 0, 234, 2) | Out-Null
+    [Win32HudInit]::SetLayeredWindowAttributes($hwnd, 0, 0, 2) | Out-Null
     [Win32HudInit]::SetWindowPos($hwnd, [IntPtr]::Zero, 120, 80, 1100, 680, 0x0014) | Out-Null
+    # 3) Wait (max 10s) until the page has loaded (window title = page title) and painted, then fade it in.
+    $readyBy = (Get-Date).AddSeconds(10)
+    while ([Win32HudInit]::TitleOf($hwnd) -ne [Win32HudInit]::HudTitle -and (Get-Date) -lt $readyBy) {
+        Start-Sleep -Milliseconds 150
+    }
+    Start-Sleep -Milliseconds 900
+    [Win32HudInit]::SetLayeredWindowAttributes($hwnd, 0, 234, 2) | Out-Null
 }
 
 # Once the HUD window is closed, stop the fallback server so nothing keeps running in the background.
 if ($hwnd -ne [IntPtr]::Zero) {
-    while ([Win32HudInit]::FindHudWindow() -ne [IntPtr]::Zero) { Start-Sleep -Seconds 2 }
+    while ([Win32HudInit]::IsWindow($hwnd)) { Start-Sleep -Seconds 2 }
     Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -like "*nebula_hud_srv.ps1*" } | ForEach-Object {
         Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
     }
